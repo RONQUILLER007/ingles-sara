@@ -34,9 +34,11 @@ const App = {
     currentFeedback: null,
     // Para modo 3 (Cloze test completo)
     mode3UserAnswers: {},
-    // Para modo 5 (Paragraph Builder y envío a Gemini)
+    // Para modo 5 (Paragraph Builder, autoguardado de borradores y envío a Gemini)
     mode5BuilderOrder: [],
     lastGeminiPrompt: '',
+    activeWritingDraftKey: null,
+    writingDraftSaveTimer: null,
     // Estado de envío y cola offline de consultas
     isSendingConsulta: false,
     isFlushingConsultas: false
@@ -56,6 +58,7 @@ const App = {
       let swReloading = false;
       navigator.serviceWorker.addEventListener('controllerchange', () => {
         if (!hadController || swReloading) return;
+        this.flushActiveWritingDraft();
         swReloading = true;
         window.location.reload();
       });
@@ -78,6 +81,8 @@ const App = {
     this.setupEventListeners();
     this.initUserName();
     this.initConsultasSync();
+    window.addEventListener('pagehide', () => this.flushActiveWritingDraft());
+    window.addEventListener('beforeunload', () => this.flushActiveWritingDraft());
     this.checkPwaInstallPrompt();
     this.triggerAnimation(document.getElementById('home-screen'), 'animate-stagger');
   },
@@ -1141,6 +1146,11 @@ const App = {
     const ex = GeminiClient.normalizeExercise('mode5', rawEx);
 
     if (ex.type === 'upgrading') {
+      const draftKey = `mode5_upgrading_${ex.id}`;
+      this.state.activeWritingDraftKey = draftKey;
+      const savedDraft = StorageManager.getWritingDraft(draftKey);
+      const targetRange = this.getWritingTargetRange(ex);
+
       const connectorsHtml = ex.target_connectors
         .map(conn => `<button type="button" class="connector-chip" data-connector="${String(conn).replace(/"/g, '&quot;')}" title="Pulsa para insertar en tu texto">+ ${conn}</button>`)
         .join('');
@@ -1168,15 +1178,18 @@ const App = {
             </div>
           </div>
 
-          <!-- Área de escritura con contador en tiempo real -->
+          <!-- Área de escritura con autoguardado y contador en tiempo real -->
           <div class="space-y-2">
-            <div class="flex justify-between items-center text-xs font-bold text-slate-500 px-1">
+            <div class="flex flex-wrap justify-between items-center gap-2 text-xs font-bold text-slate-500 px-1">
               <span>Tu versión formal mejorada (sin contracciones):</span>
-              <button type="button" id="btn-clear-writing" class="text-teal-600 hover:text-teal-700 active:scale-95">Limpiar</button>
+              <div class="flex items-center gap-3">
+                <span id="writing-draft-status" class="draft-status-pill ${savedDraft ? '' : 'hidden'}">Borrador guardado ✓</span>
+                <button type="button" id="btn-clear-writing" class="text-rose-500 hover:text-rose-600 active:scale-95 cursor-pointer">Limpiar borrador</button>
+              </div>
             </div>
             <textarea id="writing-upgrading-input" rows="4" class="w-full p-4 md:p-5 text-base sm:text-lg font-bold text-slate-800 bg-white rounded-2xl border-2 border-slate-300 focus:border-teal-500 focus:ring-4 focus:ring-teal-100 outline-none transition-all resize-none shadow-sm placeholder-slate-400" placeholder="Reescribe la frase elevando el registro e integrando algún conector objetivo..."></textarea>
             <div class="flex flex-wrap items-center justify-between gap-2 px-1 pt-0.5">
-              <span id="writing-word-counter" class="word-counter-badge word-counter-short">0 palabras · Mínimo 6 palabras</span>
+              <span id="writing-word-counter" class="word-counter-badge word-counter-short">0 / ${targetRange.min}–${targetRange.max} palabras</span>
               <span id="writing-contraction-hint" class="hidden text-xs font-extrabold text-amber-500"></span>
             </div>
           </div>
@@ -1189,8 +1202,12 @@ const App = {
         const chips = container.querySelectorAll('.connector-chip');
 
         if (textarea) {
+          if (savedDraft) {
+            textarea.value = savedDraft;
+          }
           textarea.addEventListener('input', () => {
-            this.updateWritingWordCounter();
+            this.scheduleWritingDraftSave(draftKey, textarea.value);
+            this.updateWritingWordCounter(ex);
             this.updateCheckButtonState();
           });
           textarea.addEventListener('keydown', (e) => {
@@ -1205,9 +1222,14 @@ const App = {
         if (clearBtn && textarea) {
           clearBtn.addEventListener('click', () => {
             if (this.state.isChecked) return;
+            if (textarea.value.trim().length > 0 && !confirm('¿Seguro que quieres limpiar el borrador actual?')) {
+              return;
+            }
             textarea.value = '';
+            StorageManager.clearWritingDraft(draftKey);
+            this.setWritingDraftStatus(false);
             textarea.focus();
-            this.updateWritingWordCounter();
+            this.updateWritingWordCounter(ex);
             this.updateCheckButtonState();
           });
         }
@@ -1228,14 +1250,17 @@ const App = {
             const newCursorPos = before.length + inserted.length;
             textarea.focus();
             textarea.setSelectionRange(newCursorPos, newCursorPos);
-            this.updateWritingWordCounter();
+            this.scheduleWritingDraftSave(draftKey, textarea.value);
+            this.updateWritingWordCounter(ex);
             this.updateCheckButtonState();
           });
         });
 
-        this.updateWritingWordCounter();
+        this.updateWritingWordCounter(ex);
+        this.updateCheckButtonState();
       }, 50);
     } else {
+      this.state.activeWritingDraftKey = null;
       // Paragraph Builder: inicializar orden [0, 1, 2, 3]
       this.state.mode5BuilderOrder = ex.scrambled_sentences.map((_, i) => i);
 
@@ -1269,22 +1294,77 @@ const App = {
     }
   },
 
-  updateWritingWordCounter() {
+  getWritingTargetRange(ex) {
+    if (ex && typeof ex.min_words === 'number' && typeof ex.max_words === 'number') {
+      return { min: ex.min_words, max: ex.max_words };
+    }
+    if (ex && ex.type === 'essay') {
+      return { min: 120, max: 150 };
+    }
+    return { min: 12, max: 28 };
+  },
+
+  setWritingDraftStatus(visible, label = 'Borrador guardado ✓') {
+    const statusEl = document.getElementById('writing-draft-status');
+    if (!statusEl) return;
+    if (visible) {
+      statusEl.textContent = label;
+      statusEl.classList.remove('hidden');
+    } else {
+      statusEl.classList.add('hidden');
+    }
+  },
+
+  scheduleWritingDraftSave(draftKey, text) {
+    if (!draftKey) return;
+    if (this.state.writingDraftSaveTimer) {
+      clearTimeout(this.state.writingDraftSaveTimer);
+    }
+    if (String(text || '').trim().length > 0) {
+      this.setWritingDraftStatus(true, 'Guardando...');
+    } else {
+      this.setWritingDraftStatus(false);
+    }
+    this.state.writingDraftSaveTimer = setTimeout(() => {
+      StorageManager.saveWritingDraft(draftKey, text);
+      this.setWritingDraftStatus(String(text || '').trim().length > 0, 'Borrador guardado ✓');
+      this.state.writingDraftSaveTimer = null;
+    }, 400);
+  },
+
+  flushActiveWritingDraft() {
+    if (this.state.writingDraftSaveTimer) {
+      clearTimeout(this.state.writingDraftSaveTimer);
+      this.state.writingDraftSaveTimer = null;
+    }
+    const draftKey = this.state.activeWritingDraftKey;
+    const textarea = document.getElementById('writing-upgrading-input');
+    if (draftKey && textarea) {
+      StorageManager.saveWritingDraft(draftKey, textarea.value);
+    }
+  },
+
+  updateWritingWordCounter(ex = null) {
     const textarea = document.getElementById('writing-upgrading-input');
     const counterEl = document.getElementById('writing-word-counter');
     const hintEl = document.getElementById('writing-contraction-hint');
     if (!textarea || !counterEl) return;
 
+    const currentEx = ex || this.state.sessionExercises[this.state.currentIndex];
+    const range = this.getWritingTargetRange(currentEx);
     const val = textarea.value || '';
     const count = GeminiClient.countWords(val);
-    const wordLabel = count === 1 ? 'palabra' : 'palabras';
+    const rangeText = `${range.min}–${range.max} palabras`;
 
-    if (count >= 6) {
-      counterEl.className = 'word-counter-badge word-counter-ok';
-      counterEl.textContent = `${count} ${wordLabel} ✓`;
-    } else {
+    if (count < range.min) {
       counterEl.className = 'word-counter-badge word-counter-short';
-      counterEl.textContent = `${count} ${wordLabel} · Mínimo 6 palabras`;
+      counterEl.textContent = `${count} / ${rangeText} · Faltan palabras`;
+    } else if (count <= range.max) {
+      counterEl.className = 'word-counter-badge word-counter-ok';
+      counterEl.textContent = `${count} / ${rangeText} ✓ En rango`;
+    } else {
+      counterEl.className = 'word-counter-badge word-counter-over';
+      counterEl.textContent = `${count} / ${rangeText} · Te pasas del rango`;
     }
 
     if (hintEl) {
@@ -1856,29 +1936,30 @@ const App = {
     this.markChecked();
   },
 
-  // Construir el prompt listo para pegar en Gemini en ejercicios de Writing Lab (Modo 5)
+  // Construir el prompt estructurado de corrección profesional para Gemini (Modo 5: Writing Lab)
   buildMode5GeminiPrompt(ex, studentText, wordCount) {
     const cleanText = String(studentText || '').trim();
     const isBuilder = ex?.type === 'builder';
     const essayType = ex?.essay_type || 'Opinion Essay';
 
-    const contextLine = isBuilder
-      ? `Mecánica: Paragraph Builder (${ex.paragraph_role || 'Body Paragraph'})`
-      : `Frase base B1 a mejorar: "${ex.basic_sentence || ''}"\nConectores/vocabulario objetivo: ${(ex.target_connectors || []).join(', ')}`;
+    const taskDetail = isBuilder
+      ? `Enunciado / tarea: Paragraph Builder — ${ex.paragraph_role || 'Body Paragraph'} (${essayType})`
+      : `Enunciado / tarea: Sentence Upgrading (${essayType}) — Transformar a registro formal B2/C1 la frase "${ex.basic_sentence || ''}" integrando alguno de estos conectores/estructuras: ${(ex.target_connectors || []).join(', ')}`;
 
     return [
-      'Actúa como corrector oficial de inglés de nivel Bachillerato (B2/C1).',
-      `Tipo de redacción: ${essayType}`,
-      contextLine,
-      `Número de palabras del alumno: ${wordCount}`,
+      'Actúa como examinador oficial de inglés de nivel Bachillerato / Selectividad (PAU) / Cambridge B2–C1.',
+      `Tipo de texto: ${essayType}`,
+      taskDetail,
+      `Número de palabras escritas por el alumno: ${wordCount}`,
       '',
-      isBuilder ? 'Párrafo ordenado por el alumno:' : 'Texto escrito por el alumno:',
+      isBuilder ? 'Texto ordenado por el alumno:' : 'Texto íntegro del alumno:',
       `"${cleanText}"`,
       '',
-      'Por favor, corrígeme brevemente este texto indicando:',
-      '1. Nota orientativa sobre 10 según criterios de Bachillerato (B2/C1).',
-      '2. Errores o mejoras de gramática, registro formal y conectores.',
-      '3. Una versión mejorada de nivel B2/C1 manteniendo exactamente mis ideas.'
+      'Devuélveme la corrección en español siguiendo exactamente estos 4 apartados:',
+      '1) Nota estimada sobre 10 desglosada en 4 criterios: Gramática, Vocabulario, Coherencia/Conectores y Adecuación a la tarea.',
+      '2) Lista de errores concretos en formato: Texto original → Corrección → Breve explicación.',
+      '3) 3 conectores o estructuras de nivel B2/C1 que subirían la nota en este texto concreto.',
+      '4) Versión reescrita modelo manteniendo exactamente las ideas del alumno.'
     ].join('\n');
   },
 
@@ -2049,7 +2130,10 @@ const App = {
     const iconContainer = document.getElementById('feedback-icon-container');
     const geminiActions = document.getElementById('feedback-gemini-actions');
     const geminiStatus = document.getElementById('gemini-send-status');
-    const geminiFallbackBox = document.getElementById('gemini-fallback-box');
+    const geminiSecondary = document.getElementById('gemini-secondary-actions');
+    const geminiDirectBtn = document.getElementById('btn-open-gemini-direct');
+    const geminiManualDetails = document.getElementById('gemini-manual-details');
+    const geminiFallbackTextarea = document.getElementById('gemini-fallback-textarea');
 
     if (!sheet) return;
 
@@ -2114,10 +2198,18 @@ const App = {
 
     this.state.lastGeminiPrompt = geminiPrompt || '';
     if (geminiStatus) {
-      geminiStatus.className = 'hidden p-3 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+      geminiStatus.className = 'hidden p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
       geminiStatus.innerHTML = '';
     }
-    if (geminiFallbackBox) geminiFallbackBox.classList.add('hidden');
+    if (geminiSecondary) geminiSecondary.classList.add('hidden');
+    if (geminiDirectBtn) geminiDirectBtn.classList.add('hidden');
+    if (geminiManualDetails) {
+      geminiManualDetails.classList.add('hidden');
+      geminiManualDetails.removeAttribute('open');
+    }
+    if (geminiFallbackTextarea) {
+      geminiFallbackTextarea.value = geminiPrompt || '';
+    }
     if (geminiActions) {
       if (geminiPrompt) geminiActions.classList.remove('hidden');
       else geminiActions.classList.add('hidden');
@@ -2140,7 +2232,13 @@ const App = {
     if (categoryBadge) categoryBadge.textContent = '';
     document.getElementById('feedback-gemini-actions')?.classList.add('hidden');
     document.getElementById('gemini-send-status')?.classList.add('hidden');
-    document.getElementById('gemini-fallback-box')?.classList.add('hidden');
+    document.getElementById('gemini-secondary-actions')?.classList.add('hidden');
+    document.getElementById('btn-open-gemini-direct')?.classList.add('hidden');
+    const manualDetails = document.getElementById('gemini-manual-details');
+    if (manualDetails) {
+      manualDetails.classList.add('hidden');
+      manualDetails.removeAttribute('open');
+    }
   },
 
   async copyTextToClipboard(text) {
@@ -2186,50 +2284,76 @@ const App = {
     if (!promptText) return;
 
     const statusEl = document.getElementById('gemini-send-status');
-    const fallbackBox = document.getElementById('gemini-fallback-box');
+    const secondaryEl = document.getElementById('gemini-secondary-actions');
+    const directOpenBtn = document.getElementById('btn-open-gemini-direct');
+    const manualDetails = document.getElementById('gemini-manual-details');
     const fallbackTextarea = document.getElementById('gemini-fallback-textarea');
+
+    if (fallbackTextarea) {
+      fallbackTextarea.value = promptText;
+    }
 
     const copied = await this.copyTextToClipboard(promptText);
 
     let popup = null;
     try {
-      popup = window.open('https://gemini.google.com/', '_blank', 'noopener,noreferrer');
+      popup = window.open('https://gemini.google.com/app', '_blank', 'noopener');
     } catch (e) {
       popup = null;
     }
 
     const popupOpened = Boolean(popup && !popup.closed);
 
+    if (secondaryEl) secondaryEl.classList.remove('hidden');
+    if (manualDetails) manualDetails.classList.remove('hidden');
+
     if (copied && popupOpened) {
-      if (fallbackBox) fallbackBox.classList.add('hidden');
+      if (directOpenBtn) directOpenBtn.classList.add('hidden');
+      if (manualDetails) manualDetails.removeAttribute('open');
       if (statusEl) {
-        statusEl.className = 'gemini-status-ok p-3 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
-        statusEl.textContent = '✅ Texto copiado al portapapeles y Gemini abierto en una pestaña nueva. Solo tienes que pegarlo (Ctrl+V o mantener pulsado ➔ Pegar).';
+        statusEl.className = 'gemini-status-ok p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+        statusEl.textContent = 'Prompt copiado ✓ — En la pestaña de Gemini solo tienes que pegar y pulsar Enviar';
       }
-      this.showToast('Texto copiado y Gemini abierto.');
+      this.showToast('Prompt copiado ✓ — Pega y pulsa Enviar en Gemini.', 4500);
     } else if (copied) {
-      if (fallbackBox) fallbackBox.classList.add('hidden');
+      if (directOpenBtn) directOpenBtn.classList.remove('hidden');
+      if (manualDetails) manualDetails.removeAttribute('open');
       if (statusEl) {
-        statusEl.className = 'gemini-status-ok p-3 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
-        statusEl.innerHTML = '✅ <strong>Texto ya copiado al portapapeles y listo para pegar en Gemini.</strong> Si el navegador bloqueó la pestaña o necesitas cambiar de ventana manualmente, <a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" class="underline font-black">pulsa aquí para abrir Gemini</a> y pega el texto.';
+        statusEl.className = 'gemini-status-ok p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+        statusEl.textContent = 'Prompt copiado ✓ — Tu navegador bloqueó la pestaña automática. Pulsa "Abrir Gemini ahora", pega y pulsa Enviar.';
       }
-      this.showToast('Texto copiado al portapapeles para pegar en Gemini.');
+      this.showToast('Prompt copiado ✓ — Pulsa "Abrir Gemini ahora".', 4500);
     } else {
-      if (fallbackTextarea) {
-        fallbackTextarea.value = promptText;
-      }
-      if (fallbackBox) {
-        fallbackBox.classList.remove('hidden');
-      }
-      if (fallbackTextarea) {
-        fallbackTextarea.focus();
-        fallbackTextarea.select();
-      }
+      if (directOpenBtn) directOpenBtn.classList.remove('hidden');
+      if (manualDetails) manualDetails.setAttribute('open', '');
       if (statusEl) {
-        statusEl.className = 'gemini-status-warn p-3 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
-        statusEl.innerHTML = '⚠️ No pudimos copiar automáticamente al portapapeles. Usa el cuadro inferior para copiar el texto y pégalo en Gemini (<a href="https://gemini.google.com/" target="_blank" rel="noopener noreferrer" class="underline font-black">abrir Gemini</a>).';
+        statusEl.className = 'gemini-status-warn p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+        statusEl.textContent = 'Tu dispositivo bloqueó el portapapeles automático. Copia el prompt desde el desplegable de abajo y pulsa "Abrir Gemini ahora".';
       }
-      this.showToast('Copia el texto del cuadro inferior para pegarlo en Gemini.');
+      if (fallbackTextarea) {
+        setTimeout(() => {
+          fallbackTextarea.focus();
+          fallbackTextarea.select();
+          fallbackTextarea.setSelectionRange(0, fallbackTextarea.value.length);
+        }, 60);
+      }
+      this.showToast('Copia el prompt manualmente y pulsa "Abrir Gemini ahora".', 4500);
+    }
+  },
+
+  async handleRecopyGeminiPrompt() {
+    const promptText = this.state.lastGeminiPrompt;
+    if (!promptText) return;
+    const copied = await this.copyTextToClipboard(promptText);
+    if (copied) {
+      this.showToast('Prompt copiado de nuevo ✓');
+    } else {
+      const manualDetails = document.getElementById('gemini-manual-details');
+      if (manualDetails) {
+        manualDetails.classList.remove('hidden');
+        manualDetails.setAttribute('open', '');
+      }
+      this.showToast('Usa el cuadro desplegable para copiar el prompt manualmente.');
     }
   },
 
@@ -2481,8 +2605,9 @@ const App = {
     // Botón comprobar y continuar
     document.getElementById('btn-session-check')?.addEventListener('click', () => this.handleCheckAnswer());
 
-    // Enviar a Gemini desde el panel de feedback (Modo 5)
+    // Corregir con Gemini desde el panel de feedback (Modo 5)
     document.getElementById('btn-send-to-gemini')?.addEventListener('click', () => this.handleSendToGemini());
+    document.getElementById('btn-recopy-gemini')?.addEventListener('click', () => this.handleRecopyGeminiPrompt());
     document.getElementById('btn-select-fallback-gemini')?.addEventListener('click', () => {
       const fallbackTextarea = document.getElementById('gemini-fallback-textarea');
       if (fallbackTextarea) {

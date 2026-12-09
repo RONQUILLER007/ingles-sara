@@ -6,7 +6,8 @@ const STORAGE_KEYS = {
   SETTINGS: 'aprendizaje_ingles_settings',
   HISTORY: 'aprendizaje_ingles_question_history_v1',
   USER_NAME: 'aprendizaje_ingles_user_name',
-  PENDING_CONSULTAS: 'aprendizaje_ingles_pending_consultas'
+  PENDING_CONSULTAS: 'aprendizaje_ingles_pending_consultas',
+  WRITING_DRAFTS: 'aprendizaje_ingles_writing_drafts'
 };
 
 // Claves heredadas de versiones anteriores para migración transparente sin pérdida de datos
@@ -105,6 +106,59 @@ const StorageManager = {
     current.push(payload);
     this.savePendingConsultas(current);
     return current.length;
+  },
+
+  // ===============================
+  // AUTOGUARDADO DE BORRADORES (WRITING LAB)
+  // ===============================
+  getWritingDrafts() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.WRITING_DRAFTS);
+      if (!raw) return {};
+      const parsed = JSON.parse(raw);
+      return (parsed && typeof parsed === 'object' && !Array.isArray(parsed)) ? parsed : {};
+    } catch (e) {
+      return {};
+    }
+  },
+
+  getWritingDraft(draftKey) {
+    if (!draftKey) return '';
+    const drafts = this.getWritingDrafts();
+    const entry = drafts[draftKey];
+    return entry && typeof entry.text === 'string' ? entry.text : '';
+  },
+
+  saveWritingDraft(draftKey, text) {
+    if (!draftKey) return;
+    try {
+      const drafts = this.getWritingDrafts();
+      const val = String(text || '');
+      if (val.trim().length === 0) {
+        delete drafts[draftKey];
+      } else {
+        drafts[draftKey] = {
+          text: val,
+          updatedAt: Date.now()
+        };
+      }
+      localStorage.setItem(STORAGE_KEYS.WRITING_DRAFTS, JSON.stringify(drafts));
+    } catch (e) {
+      console.warn('[Storage] No se pudo guardar el borrador de Writing:', e);
+    }
+  },
+
+  clearWritingDraft(draftKey) {
+    if (!draftKey) return;
+    try {
+      const drafts = this.getWritingDrafts();
+      if (Object.prototype.hasOwnProperty.call(drafts, draftKey)) {
+        delete drafts[draftKey];
+        localStorage.setItem(STORAGE_KEYS.WRITING_DRAFTS, JSON.stringify(drafts));
+      }
+    } catch (e) {
+      console.warn('[Storage] No se pudo limpiar el borrador de Writing:', e);
+    }
   },
 
   // ===============================

@@ -11,13 +11,13 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 ## 🌟 Características Principales
 
 ### 1. Banco Oficial Offline de 836 Ejercicios
-- **100 % Autónomo y Offline Real:** Funciona sin conexión a internet gracias al Service Worker (`sw.js`, versión `aprendizaje-ingles-v26`), que precachea todos los activos locales junto con los recursos externos confiables necesarios (Tailwind CSS CDN y Google Fonts *Nunito*, incluyendo respuestas `opaque`).
+- **100 % Autónomo y Offline Real:** Funciona sin conexión a internet gracias al Service Worker (`sw.js`, versión `aprendizaje-ingles-v27`), que precachea todos los activos locales junto con los recursos externos confiables necesarios (Tailwind CSS CDN y Google Fonts *Nunito*, incluyendo respuestas `opaque`).
 - **Distribución exacta de ejercicios por modalidad:**
   - **Modo 1 (Tiempos Verbales, Preposiciones, Condicionales y Deseos):** **260 ejercicios** (**353 huecos**) con 1 y 2 huecos (`{{gap1}}`, `{{gap2}}`), verbos estáticos vs. dinámicos, futuros, pasados, colocaciones de adjetivo + preposición, condicionales e `I wish / If only`. Pistas en **inglés** por defecto junto a cada hueco e interruptor manual **"Sin pista"**.
   - **Modo 2 (Rephrasing de Examen — *Key Word Transformation*):** **321 transformaciones** categorizadas (*So/Such, Too/Enough, Prefer/Would rather, Although/Despite, By the time, Present Perfect, Voz Pasiva, Reported Speech, Condicionales, Deseos `I wish / If only` y Transformación de Tiempos Verbales*).
   - **Modo 3 (Cloze Test — Relatos Completos):** **30 relatos coherentes** de 100-150 palabras (**205 huecos** evaluados en total) sobre *Travel Vocabulary*, condicionales/deseos, tiempos narrativos del pasado y phrasal verbs, con pistas en **inglés** por defecto e interruptor manual **"Sin pista"**. Se practica **1 relato completo** por sesión.
   - **Modo 4 (Test Teórico & Trampas):** **185 preguntas** tipo test de opción múltiple (A, B, C, D) con barajado de alternativas y desglose detallado de aciertos/errores sobre trampas gramaticales, expresiones con `matter`, preposiciones, pasiva, estilo indirecto, condicionales y vocabulario.
-  - **Modo 5 (Writing Lab — *For and Against* / *Opinion Essays*):** **40 ejercicios** de redacción de Bachillerato B2/C1 equilibrados entre **20** de *Sentence Upgrading* (mejora formal con conectores objetivo, contador de palabras en tiempo real y detector de contracciones informales) y **20** de *Paragraph Builder* (ordenación lógica de párrafos), con botón **"Enviar a Gemini"** tras validar.
+  - **Modo 5 (Writing Lab — *For and Against* / *Opinion Essays*):** **40 ejercicios** de redacción de Bachillerato B2/C1 equilibrados entre **20** de *Sentence Upgrading* (mejora formal con conectores objetivo, autoguardado de borrador en `localStorage` con debounce de 400 ms, botón **"Limpiar borrador"**, contador de palabras frente al rango objetivo y detector de contracciones informales) y **20** de *Paragraph Builder* (ordenación lógica de párrafos), con botón **"Corregir con Gemini"** tras validar.
   - **💡 Banco de Errores:** Registro persistente sin colisiones de IDs entre modos (`mode1_`..`mode5_`) que recopila automáticamente los fallos cometidos para repasarlos hasta dominarlos al 100 %, sin contaminar el historial de rotación normal en las rondas de repaso.
 
 ---
@@ -50,7 +50,7 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 
 ### 5. Modo Oscuro, Gamificación, Envío a Gemini y Backup
 - **Modo Oscuro completo (`body.dark-mode` / `[data-theme="dark"]`):** Conmutable desde el encabezado o el modal de Ajustes con persistencia en `localStorage` y adaptación en tarjetas, inputs, opciones, feedback, Banco de Errores, Modal de Ajustes, Writing Lab y botones/badges.
-- **Botón "Enviar a Gemini" (Modo 5):** Al corregir un ejercicio del Writing Lab, genera un prompt listo para corrector B2/C1, lo copia al portapapeles (con cuadro de texto *fallback* si el navegador restringe el portapapeles) e intenta abrir Gemini en nueva pestaña.
+- **Botón "Corregir con Gemini" (Modo 5):** Al corregir un ejercicio del Writing Lab, genera un prompt estructurado de examinador oficial (Bachillerato / PAU / Cambridge B2–C1) solicitando nota sobre 10 en 4 criterios, tabla de errores `Texto original → Corrección → Breve explicación`, 3 conectores/estructuras B2–C1 y versión reescrita modelo. Copia al portapapeles con fallback automático, abre `https://gemini.google.com/app`, ofrece **"Copiar de nuevo"**, botón directo **"Abrir Gemini ahora"** si el navegador bloquea el pop-up y desplegable manual de respaldo.
 - **Sonido Web Audio y métricas:** Efectos sintetizados de acierto, error y fin de sesión, racha diaria (🔥), XP (⭐) y precisión global y por modo.
 - **Identificación ligera del estudiante (`localStorage`):** En la primera visita en un dispositivo o navegador sin nombre guardado, muestra un modal de bienvenida rápido solicitando el nombre del alumno (máximo 40 caracteres, sin permitir vacío). Una vez guardado, no vuelve a mostrarse y puede consultarse o editarse en cualquier momento desde el **Modal de Ajustes**.
 - **Consultas y reporte de errores en todos los modos (`CONSULTAS_SCRIPT_URL` + cola offline):** Botón discreto **"Consultar"** disponible antes y después de comprobar en `mode1`–`mode5` y `review`. Captura automáticamente usuario, modo, ID normalizado (`mode1_42`, etc.), contexto del ejercicio y respuestas esperada/usuario, enviándolos vía `POST` (`mode: 'no-cors'`, `text/plain`) al Web App de Google Apps Script. Si no hay conexión o falla la red, guarda la consulta en `localStorage` (`aprendizaje_ingles_pending_consultas`) y la reenvía automáticamente al iniciar la app o al recuperarse el evento `online`.
@@ -62,7 +62,7 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 
 ### 1. Publicación automática en GitHub Pages (`RONQUILLER007/ingles-sara`)
 - Repositorio configurado con publicación continua en la rama `main` (`https://ronquiller007.github.io/ingles-sara/`).
-- La caché de la PWA se controla mediante `CACHE_NAME` en `sw.js` (actualmente `aprendizaje-ingles-v26`) y query strings `?v=26` en `index.html`. Al publicarse una nueva versión, `sw.js` ejecuta `skipWaiting()`, limpia automáticamente cachés antiguas (`ingles-sara-*` y `aprendizaje-ingles-*` obsoletas) y reclama clientes con `clients.claim()`, mientras la aplicación realiza una única recarga automática al detectar `controllerchange` para cargar los cambios al instante.
+- La caché de la PWA se controla mediante `CACHE_NAME` en `sw.js` (actualmente `aprendizaje-ingles-v27`) y query strings `?v=27` en `index.html`. Al publicarse una nueva versión, `sw.js` ejecuta `skipWaiting()`, limpia automáticamente cachés antiguas (`ingles-sara-*` y `aprendizaje-ingles-*` obsoletas) y reclama clientes con `clients.claim()`, mientras la aplicación realiza una única recarga automática al detectar `controllerchange` para cargar los cambios al instante.
 
 ### 2. Instalar en la Xiaomi Pad 8 (PWA a pantalla completa):
 1. En **Google Chrome** en la tablet, abre la URL de GitHub Pages (`https://ronquiller007.github.io/ingles-sara/`).
@@ -78,9 +78,9 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 ├── .gitignore         # Exclusión de temporales, respaldos y archivos ajenos a la web
 ├── AGENTS.md          # Reglas operativas, flujo Git automático y temario oficial fusionado
 ├── README.md          # Documentación principal y resumen actualizado de la aplicación
-├── index.html         # Interfaz táctil responsive (?v=26 + Google Fonts + Tailwind CDN)
+├── index.html         # Interfaz táctil responsive (?v=27 + Google Fonts + Tailwind CDN)
 ├── manifest.json      # Manifiesto PWA para instalación en tablet y escritorio
-├── sw.js              # Service Worker offline (aprendizaje-ingles-v26, locales + CDN/Fonts opaque)
+├── sw.js              # Service Worker offline (aprendizaje-ingles-v27, locales + CDN/Fonts opaque)
 ├── css/
 │   └── styles.css     # Estilos Duolingo 3D, Modo Oscuro, interruptor Sin pista y animaciones 60 FPS
 ├── js/

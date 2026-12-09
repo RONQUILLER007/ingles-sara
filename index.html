@@ -47,7 +47,7 @@
   </script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./css/styles.css?v=26">
+  <link rel="stylesheet" href="./css/styles.css?v=27">
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-emerald-200">
 
@@ -349,21 +349,34 @@
           <span id="feedback-rule-text" class="block"></span>
         </div>
 
-        <!-- Acción "Enviar a Gemini" (Modo 5: Writing Lab) -->
+        <!-- Acción "Corregir con Gemini" (Modo 5: Writing Lab) -->
         <div id="feedback-gemini-actions" class="hidden pt-2 space-y-3">
           <button type="button" id="btn-send-to-gemini" class="btn-duo btn-gemini-send w-full py-3.5 px-4 rounded-2xl font-black text-sm sm:text-base flex items-center justify-center gap-2">
-            <span>✨ Enviar a Gemini</span>
+            <span>✨ Corregir con Gemini</span>
           </button>
 
-          <div id="gemini-send-status" class="hidden p-3 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed"></div>
+          <div id="gemini-send-status" class="hidden p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed"></div>
 
-          <div id="gemini-fallback-box" class="hidden space-y-2 p-3.5 rounded-2xl border-2">
-            <div class="flex items-center justify-between gap-2">
-              <span class="text-xs font-black uppercase tracking-wider">Texto listo para copiar manualmente en Gemini:</span>
-              <button type="button" id="btn-select-fallback-gemini" class="text-xs font-black underline cursor-pointer shrink-0">Seleccionar texto</button>
-            </div>
-            <textarea id="gemini-fallback-textarea" rows="5" readonly class="w-full p-3 rounded-xl text-xs sm:text-sm font-medium border-2 outline-none resize-y"></textarea>
+          <div id="gemini-secondary-actions" class="hidden flex flex-wrap items-center gap-2">
+            <button type="button" id="btn-recopy-gemini" class="gemini-secondary-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 transition-colors cursor-pointer">
+              📋 Copiar de nuevo
+            </button>
+            <a id="btn-open-gemini-direct" href="https://gemini.google.com/app" target="_blank" rel="noopener" class="gemini-direct-open-btn hidden px-4 py-2 rounded-xl text-xs font-black uppercase tracking-wider transition-colors">
+              🚀 Abrir Gemini ahora
+            </a>
           </div>
+
+          <details id="gemini-manual-details" class="gemini-manual-details hidden rounded-2xl border-2 p-3">
+            <summary class="text-xs font-black uppercase tracking-wider cursor-pointer select-none">
+              Ver / copiar prompt manualmente
+            </summary>
+            <div class="pt-3 space-y-2">
+              <div class="flex items-center justify-end">
+                <button type="button" id="btn-select-fallback-gemini" class="text-xs font-black underline cursor-pointer shrink-0">Seleccionar todo</button>
+              </div>
+              <textarea id="gemini-fallback-textarea" rows="6" readonly class="w-full p-3 rounded-xl text-xs sm:text-sm font-medium border-2 outline-none resize-y"></textarea>
+            </div>
+          </details>
         </div>
       </div>
 
@@ -658,12 +671,12 @@
   <div id="toast-notification" class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl hidden"></div>
 
   <!-- SCRIPTS DE LA APLICACIÓN -->
-  <script src="./js/contexto.js?v=26"></script>
-  <script src="./js/exam-bank.js?v=26"></script>
-  <script src="./js/storage.js?v=26"></script>
-  <script src="./js/audio.js?v=26"></script>
-  <script src="./js/gemini.js?v=26"></script>
-  <script src="./js/app.js?v=26"></script>
+  <script src="./js/contexto.js?v=27"></script>
+  <script src="./js/exam-bank.js?v=27"></script>
+  <script src="./js/storage.js?v=27"></script>
+  <script src="./js/audio.js?v=27"></script>
+  <script src="./js/gemini.js?v=27"></script>
+  <script src="./js/app.js?v=27"></script>
 
 </body>
 </html>

@@ -910,6 +910,55 @@ body.dark-mode ::-webkit-scrollbar-thumb {
   border: 1px solid #86efac;
 }
 
+.word-counter-over {
+  background-color: #fee2e2;
+  color: #991b1b;
+  border: 1px solid #fca5a5;
+}
+
+.draft-status-pill {
+  font-size: 0.7rem;
+  font-weight: 800;
+  color: #0d9488;
+  transition: opacity 0.2s ease;
+}
+
+.gemini-secondary-btn {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.gemini-secondary-btn:hover {
+  background-color: #f1f5f9;
+  border-color: #94a3b8;
+}
+
+.gemini-direct-open-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  background-color: #4f46e5;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #3730a3;
+}
+
+.gemini-direct-open-btn:hover {
+  background-color: #4338ca;
+}
+
+.gemini-manual-details {
+  background-color: #f8fafc;
+  border-color: #cbd5e1;
+  color: #334155;
+}
+
+.gemini-manual-details textarea {
+  background-color: #ffffff;
+  border-color: #cbd5e1;
+  color: #1e293b;
+}
+
 .connector-chip {
   display: inline-flex;
   align-items: center;
@@ -1042,6 +1091,49 @@ body.dark-mode .word-counter-ok {
   background-color: rgba(20, 83, 45, 0.5);
   color: #4ade80;
   border-color: #22c55e;
+}
+
+body.dark-mode .word-counter-over {
+  background-color: rgba(127, 29, 29, 0.5);
+  color: #fca5a5;
+  border-color: #ef4444;
+}
+
+body.dark-mode .draft-status-pill {
+  color: #5eead4;
+}
+
+body.dark-mode .gemini-secondary-btn {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+body.dark-mode .gemini-secondary-btn:hover {
+  background-color: #1e293b;
+  border-color: #64748b;
+}
+
+body.dark-mode .gemini-direct-open-btn {
+  background-color: #6366f1;
+  color: #ffffff;
+  box-shadow: 0 3px 0 #4338ca;
+}
+
+body.dark-mode .gemini-direct-open-btn:hover {
+  background-color: #818cf8;
+}
+
+body.dark-mode .gemini-manual-details {
+  background-color: rgba(15, 23, 42, 0.8);
+  border-color: #475569;
+  color: #e2e8f0;
+}
+
+body.dark-mode .gemini-manual-details textarea {
+  background-color: #0f172a;
+  border-color: #475569;
+  color: #f8fafc;
 }
 
 body.dark-mode .connector-chip {

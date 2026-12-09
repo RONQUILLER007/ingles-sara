@@ -18,7 +18,7 @@ Este documento unifica las **reglas técnicas/operativas del proyecto** y el **t
 3. **Tamaño Fijo de Sesiones (`js/app.js`):**
    - **Modos de preguntas cortas (`mode1`, `mode2`, `mode4`, `mode5`) y `review`:** sesiones fijas de **5 preguntas** (`FIXED_SESSION_SIZES`).
    - **`mode3` (Cloze Test):** funciona por **1 relato completo** por sesión (no forzar a 5 relatos).
-   - En `mode5` (Writing Lab), alternar de forma equilibrada entre *Sentence Upgrading* (`upgrading`) y *Paragraph Builder* (`builder`), priorizando al inicio de la tanda la mecánica con más ejercicios sin ver.
+   - En `mode5` (Writing Lab), alternar de forma equilibrada entre *Sentence Upgrading* (`upgrading`) y *Paragraph Builder* (`builder`), priorizando al inicio de la tanda la mecánica con más ejercicios sin ver. Mantener el autoguardado de borradores en `localStorage` (`aprendizaje_ingles_writing_drafts`, debounce ~400 ms y volcado antes de `controllerchange`/`pagehide`/`beforeunload`), el contador por rango objetivo (`word-counter-short`/`ok`/`over`), el prompt estructurado de examinador PAU/Cambridge B2–C1 y el flujo **"Corregir con Gemini"** (`https://gemini.google.com/app`, fallback de portapapeles, **"Copiar de nuevo"**, **"Abrir Gemini ahora"** y desplegable manual).
 
 4. **Banco de Errores sin Colisiones, Perfil Local e Historial Limpio (`js/storage.js` y `js/app.js`):**
    - Todos los fallos guardados deben usar IDs prefijados por modo (`mode1_${ex.id}`, `mode2_${ex.id}`, `mode3_${ex.id}`, `mode4_${ex.id}`, `mode5_${ex.id}`) mediante `StorageManager.normalizeErrorId(mode, rawId)`, y `addError()` debe comprobar tanto `id` como `mode`.
