@@ -1,17 +1,17 @@
-# 🎓 Inglés Sara - Preparador de Exámenes PWA (100 % Offline)
+# 🎓 Aprendizaje de Inglés - Preparador de Exámenes PWA (100 % Offline)
 
-Aplicación Web Progresiva (PWA) de alto rendimiento, diseñada con **HTML5, Tailwind CSS y JavaScript Vanilla**, inspirada en la agilidad y diversión de **Duolingo** y adaptada al 100 % al temario oficial y patrones de examen de Sara (`AGENTS.md`).
+Aplicación Web Progresiva (PWA) de alto rendimiento, diseñada con **HTML5, Tailwind CSS y JavaScript Vanilla**, inspirada en la agilidad y diversión de **Duolingo** y adaptada al 100 % al temario oficial y patrones de examen de Bachillerato (`AGENTS.md`).
 
 La aplicación es **100 % autónoma y offline**: cuenta con un banco oficial de **836 ejercicios reales de examen**, motor de validación léxico-gramatical flexible en el propio dispositivo, explicaciones detalladas en español para cada fallo o acierto, Modo Oscuro completo (`body.dark-mode`), Writing Lab B2/C1 con copiado rápido a Gemini y sistema de rotación inteligente sin repeticiones.
 
-Optimizada específicamente para uso táctil en su tablet **Xiaomi Pad 8** y escritorio (animaciones ligeras a 60 FPS con soporte para `prefers-reduced-motion`, feedback inmediato y modo a pantalla completa sin distracciones en Chrome/MIUI/HyperOS).
+Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras) y escritorio (animaciones ligeras a 60 FPS con soporte para `prefers-reduced-motion`, feedback inmediato y modo a pantalla completa sin distracciones en Chrome/MIUI/HyperOS).
 
 ---
 
 ## 🌟 Características Principales
 
 ### 1. Banco Oficial Offline de 836 Ejercicios
-- **100 % Autónomo y Offline Real:** Funciona sin conexión a internet gracias al Service Worker (`sw.js`, versión `ingles-sara-v23`), que precachea todos los activos locales junto con los recursos externos confiables necesarios (Tailwind CSS CDN y Google Fonts *Nunito*, incluyendo respuestas `opaque`).
+- **100 % Autónomo y Offline Real:** Funciona sin conexión a internet gracias al Service Worker (`sw.js`, versión `aprendizaje-ingles-v24`), que precachea todos los activos locales junto con los recursos externos confiables necesarios (Tailwind CSS CDN y Google Fonts *Nunito*, incluyendo respuestas `opaque`).
 - **Distribución exacta de ejercicios por modalidad:**
   - **Modo 1 (Tiempos Verbales, Preposiciones, Condicionales y Deseos):** **260 ejercicios** (**353 huecos**) con 1 y 2 huecos (`{{gap1}}`, `{{gap2}}`), verbos estáticos vs. dinámicos, futuros, pasados, colocaciones de adjetivo + preposición, condicionales e `I wish / If only`. Pistas en **inglés** por defecto junto a cada hueco e interruptor manual **"Sin pista"**.
   - **Modo 2 (Rephrasing de Examen — *Key Word Transformation*):** **321 transformaciones** categorizadas (*So/Such, Too/Enough, Prefer/Would rather, Although/Despite, By the time, Present Perfect, Voz Pasiva, Reported Speech, Condicionales, Deseos `I wish / If only` y Transformación de Tiempos Verbales*).
@@ -52,7 +52,7 @@ Optimizada específicamente para uso táctil en su tablet **Xiaomi Pad 8** y esc
 - **Modo Oscuro completo (`body.dark-mode` / `[data-theme="dark"]`):** Conmutable desde el encabezado o el modal de Ajustes con persistencia en `localStorage` y adaptación en tarjetas, inputs, opciones, feedback, Banco de Errores, Modal de Ajustes, Writing Lab y botones/badges.
 - **Botón "Enviar a Gemini" (Modo 5):** Al corregir un ejercicio del Writing Lab, genera un prompt listo para corrector B2/C1, lo copia al portapapeles (con cuadro de texto *fallback* si el navegador restringe el portapapeles) e intenta abrir Gemini en nueva pestaña.
 - **Sonido Web Audio y métricas:** Efectos sintetizados de acierto, error y fin de sesión, racha diaria (🔥), XP (⭐) y precisión global y por modo.
-- **Copias de Seguridad (Backup):** Exportación e importación inmediata en JSON de progreso, racha, ajustes y Banco de Errores.
+- **Copias de Seguridad (Backup) y migración transparente:** Exportación e importación inmediata en JSON de progreso, racha, ajustes y Banco de Errores, con migración automática de claves heredadas en `localStorage` para conservar el progreso previo sin pérdidas.
 
 ---
 
@@ -60,7 +60,7 @@ Optimizada específicamente para uso táctil en su tablet **Xiaomi Pad 8** y esc
 
 ### 1. Publicación automática en GitHub Pages (`RONQUILLER007/ingles-sara`)
 - Repositorio configurado con publicación continua en la rama `main` (`https://ronquiller007.github.io/ingles-sara/`).
-- La caché de la PWA se controla mediante `CACHE_NAME` en `sw.js` (actualmente `ingles-sara-v23`) y query strings `?v=23` en `index.html`. Al publicarse una nueva versión, `sw.js` ejecuta `skipWaiting()` y `clients.claim()` y la aplicación realiza una única recarga automática al detectar `controllerchange` para cargar los cambios al instante.
+- La caché de la PWA se controla mediante `CACHE_NAME` en `sw.js` (actualmente `aprendizaje-ingles-v24`) y query strings `?v=24` en `index.html`. Al publicarse una nueva versión, `sw.js` ejecuta `skipWaiting()`, limpia automáticamente cachés antiguas (`ingles-sara-*` y `aprendizaje-ingles-*` obsoletas) y reclama clientes con `clients.claim()`, mientras la aplicación realiza una única recarga automática al detectar `controllerchange` para cargar los cambios al instante.
 
 ### 2. Instalar en la Xiaomi Pad 8 (PWA a pantalla completa):
 1. En **Google Chrome** en la tablet, abre la URL de GitHub Pages (`https://ronquiller007.github.io/ingles-sara/`).
@@ -76,9 +76,9 @@ Optimizada específicamente para uso táctil en su tablet **Xiaomi Pad 8** y esc
 ├── .gitignore         # Exclusión de temporales, respaldos y archivos ajenos a la web
 ├── AGENTS.md          # Reglas operativas, flujo Git automático y temario oficial fusionado
 ├── README.md          # Documentación principal y resumen actualizado de la aplicación
-├── index.html         # Interfaz táctil responsive (?v=23 + Google Fonts + Tailwind CDN)
+├── index.html         # Interfaz táctil responsive (?v=24 + Google Fonts + Tailwind CDN)
 ├── manifest.json      # Manifiesto PWA para instalación en tablet y escritorio
-├── sw.js              # Service Worker offline (ingles-sara-v23, locales + CDN/Fonts opaque)
+├── sw.js              # Service Worker offline (aprendizaje-ingles-v24, locales + CDN/Fonts opaque)
 ├── css/
 │   └── styles.css     # Estilos Duolingo 3D, Modo Oscuro, interruptor Sin pista y animaciones 60 FPS
 ├── js/

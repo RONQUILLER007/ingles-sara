@@ -275,7 +275,7 @@ const GeminiClient = {
     }
     return answerText
       ? `Respuesta correcta del temario: "${answerText}".`
-      : 'Revisa la estructura gramatical y el vocabulario clave del temario de Sara.';
+      : 'Revisa la estructura gramatical y el vocabulario clave del temario oficial.';
   },
 
   // Generador de explicación específica para cada pregunta de Modo 4 (acierto y fallo)

@@ -1,6 +1,6 @@
-# Guía Operativa y Temario Oficial — Inglés Sara (PWA)
+# Guía Operativa y Temario Oficial — Aprendizaje de Inglés (PWA)
 
-Este documento unifica las **reglas técnicas/operativas del proyecto** y el **temario oficial de examen** (absorbiendo el antiguo `contexto_examenes.md`) para cualquier agente o colaborador que mantenga o amplíe la aplicación **Inglés Sara**.
+Este documento unifica las **reglas técnicas/operativas del proyecto** y el **temario oficial de examen** (absorbiendo el antiguo `contexto_examenes.md`) para cualquier agente o colaborador que mantenga o amplíe la aplicación **Aprendizaje de Inglés**.
 
 ---
 
@@ -51,7 +51,7 @@ Este documento unifica las **reglas técnicas/operativas del proyecto** y el **t
 
 ## Parte II · Temario Oficial, Reglas Gramaticales y Patrones de Examen
 
-Análisis técnico extraído de los apuntes oficiales de Sara (*Tiempos Verbales, Condicionales/Deseos, Transformaciones, Cloze Test, Trampas de Examen y Writing B2/C1*) para estructurar los ejercicios, pistas y explicaciones en `js/exam-bank.js` y `js/gemini.js`.
+Análisis técnico extraído de los apuntes oficiales de Bachillerato (*Tiempos Verbales, Condicionales/Deseos, Transformaciones, Cloze Test, Trampas de Examen y Writing B2/C1*) para estructurar los ejercicios, pistas y explicaciones en `js/exam-bank.js` y `js/gemini.js`.
 
 ### 1. Temario Exacto y Bloques de Estudio
 

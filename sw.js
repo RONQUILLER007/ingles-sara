@@ -1,5 +1,5 @@
-// Service Worker para Inglés Sara PWA - Optimizado para GitHub Pages y 100% Offline real
-const CACHE_NAME = 'ingles-sara-v23';
+// Service Worker para Aprendizaje de Inglés PWA - Optimizado para GitHub Pages y 100% Offline real
+const CACHE_NAME = 'aprendizaje-ingles-v24';
 
 // Lista de recursos locales con rutas relativas
 const ASSETS_TO_CACHE = [
@@ -63,7 +63,7 @@ self.addEventListener('install', (event) => {
   );
 });
 
-// Activación: limpieza de cachés antiguas
+// Activación: limpieza de cachés antiguas (tanto prefijo anterior como versiones obsoletas actuales)
 self.addEventListener('activate', (event) => {
   event.waitUntil(
     caches.keys().then((cacheNames) => {

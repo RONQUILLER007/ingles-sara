@@ -1,5 +1,5 @@
-// Lógica principal de la aplicación PWA Inglés Sara
-const QUESTION_HISTORY_KEY = 'sara_english_question_history_v1';
+// Lógica principal de la aplicación PWA Aprendizaje de Inglés
+const QUESTION_HISTORY_KEY = 'aprendizaje_ingles_question_history_v1';
 const FIXED_SESSION_SIZES = {
   mode1: 5,
   mode2: 5,
@@ -39,7 +39,10 @@ const App = {
   },
 
   init() {
-    console.log('[App] Initializing English App for Sara');
+    console.log('[App] Initializing Aprendizaje de Inglés PWA');
+    if (typeof StorageManager !== 'undefined' && typeof StorageManager.migrateLegacyStorage === 'function') {
+      StorageManager.migrateLegacyStorage();
+    }
     this.initTheme();
     this.loadQuestionHistory();
 
@@ -1960,8 +1963,8 @@ const App = {
     const msgEl = document.getElementById('summary-message');
 
     if (pct === 100) {
-      titleEl.textContent = '¡IMPRESIONANTE, SARA!';
-      msgEl.textContent = '¡Has clavado todas las preguntas! Estás más que preparada para el examen.';
+      titleEl.textContent = '¡IMPRESIONANTE!';
+      msgEl.textContent = '¡Has clavado todas las preguntas! Nivel sobresaliente para el examen.';
     } else if (pct >= 80) {
       titleEl.textContent = '¡MUY BIEN HECHO!';
       msgEl.textContent = 'Gran dominio del temario. Los errores se han guardado en tu Banco de Errores para afinar.';

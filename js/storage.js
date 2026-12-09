@@ -1,12 +1,56 @@
 // Módulo de persistencia localStorage y copias de seguridad
 const STORAGE_KEYS = {
+  STATS: 'aprendizaje_ingles_stats',
+  STREAK: 'aprendizaje_ingles_streak',
+  ERRORS: 'aprendizaje_ingles_error_bank',
+  SETTINGS: 'aprendizaje_ingles_settings',
+  HISTORY: 'aprendizaje_ingles_question_history_v1'
+};
+
+// Claves heredadas de versiones anteriores para migración transparente sin pérdida de datos
+const LEGACY_STORAGE_KEYS = {
   STATS: 'sara_english_stats',
   STREAK: 'sara_english_streak',
   ERRORS: 'sara_english_error_bank',
-  SETTINGS: 'sara_english_settings'
+  SETTINGS: 'sara_english_settings',
+  HISTORY: 'sara_english_question_history_v1'
 };
 
 const StorageManager = {
+  // ===============================
+  // MIGRACIÓN AUTOMÁTICA DE DATOS
+  // ===============================
+  migrateLegacyStorage() {
+    const keyMap = [
+      [LEGACY_STORAGE_KEYS.STATS, STORAGE_KEYS.STATS],
+      [LEGACY_STORAGE_KEYS.STREAK, STORAGE_KEYS.STREAK],
+      [LEGACY_STORAGE_KEYS.ERRORS, STORAGE_KEYS.ERRORS],
+      [LEGACY_STORAGE_KEYS.SETTINGS, STORAGE_KEYS.SETTINGS],
+      [LEGACY_STORAGE_KEYS.HISTORY, STORAGE_KEYS.HISTORY]
+    ];
+
+    try {
+      keyMap.forEach(([oldKey, newKey]) => {
+        const existingNew = localStorage.getItem(newKey);
+        const oldVal = localStorage.getItem(oldKey);
+        if (existingNew === null && oldVal !== null) {
+          localStorage.setItem(newKey, oldVal);
+        }
+      });
+    } catch (e) {
+      console.warn('[Storage] No se pudieron migrar las claves de localStorage:', e);
+    }
+
+    try {
+      const existingSessionNew = sessionStorage.getItem(STORAGE_KEYS.HISTORY);
+      const oldSessionVal = sessionStorage.getItem(LEGACY_STORAGE_KEYS.HISTORY);
+      if (existingSessionNew === null && oldSessionVal !== null) {
+        sessionStorage.setItem(STORAGE_KEYS.HISTORY, oldSessionVal);
+      }
+    } catch (e) {
+      console.warn('[Storage] No se pudieron migrar las claves de sessionStorage:', e);
+    }
+  },
   // ===============================
   // CONFIGURACIÓN (Sonidos, etc)
   // ===============================
@@ -234,6 +278,7 @@ const StorageManager = {
 
   clearErrorBank() {
     localStorage.removeItem(STORAGE_KEYS.ERRORS);
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.ERRORS);
   },
 
   // ===============================
@@ -252,7 +297,7 @@ const StorageManager = {
     const dataStr = "data:text/json;charset=utf-8," + encodeURIComponent(JSON.stringify(backupData, null, 2));
     const downloadAnchor = document.createElement('a');
     downloadAnchor.setAttribute("href", dataStr);
-    downloadAnchor.setAttribute("download", `progreso_ingles_sara_${new Date().toISOString().split('T')[0]}.json`);
+    downloadAnchor.setAttribute("download", `progreso_aprendizaje_ingles_${new Date().toISOString().split('T')[0]}.json`);
     document.body.appendChild(downloadAnchor);
     downloadAnchor.click();
     downloadAnchor.remove();
@@ -276,7 +321,12 @@ const StorageManager = {
     localStorage.removeItem(STORAGE_KEYS.STATS);
     localStorage.removeItem(STORAGE_KEYS.STREAK);
     localStorage.removeItem(STORAGE_KEYS.ERRORS);
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.STATS);
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.STREAK);
+    localStorage.removeItem(LEGACY_STORAGE_KEYS.ERRORS);
   }
 };
 
+// Ejecutar migración automática al cargar el módulo
+StorageManager.migrateLegacyStorage();
 window.StorageManager = StorageManager;

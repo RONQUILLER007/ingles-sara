@@ -1,4 +1,4 @@
-// Contenido completo de contexto_examenes.md con el temario, reglas y patrones de examen de Sara
+// Contenido completo del temario oficial, reglas y patrones de examen de Bachillerato
 const CONTEXTO_EXAMENES_RAW = `# Documento Técnico: Estructura de Contenidos y Patrones de Examen
 
 ## 1. TEMARIO EXACTO Y BLOQUES DE ESTUDIO

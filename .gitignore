@@ -16,6 +16,7 @@ __pycache__/
 *.log
 *.zip
 progreso_ingles_sara_*.json
+progreso_aprendizaje_ingles_*.json
 .DS_Store
 Thumbs.db
 desktop.ini

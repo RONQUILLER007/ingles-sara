@@ -1,4 +1,4 @@
-// Banco oficial completo de 836 ejercicios (100% Offline) para Inglés Sara
+// Banco oficial completo de 836 ejercicios (100% Offline) para Aprendizaje de Inglés
 const EXAM_BANK = {
   "mode1": [
     {

@@ -1,6 +1,6 @@
 {
-  "name": "Inglés Sara - Preparador de Exámenes",
-  "short_name": "Inglés Sara",
+  "name": "Aprendizaje de Inglés",
+  "short_name": "Inglés",
   "description": "Entrenador interactivo 100% offline de inglés para Bachillerato con 836 ejercicios: tiempos verbales, rephrasing, cloze test, quiz y Writing Lab",
   "start_url": "./index.html",
   "scope": "./",
