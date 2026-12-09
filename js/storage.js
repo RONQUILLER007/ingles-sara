@@ -4,7 +4,8 @@ const STORAGE_KEYS = {
   STREAK: 'aprendizaje_ingles_streak',
   ERRORS: 'aprendizaje_ingles_error_bank',
   SETTINGS: 'aprendizaje_ingles_settings',
-  HISTORY: 'aprendizaje_ingles_question_history_v1'
+  HISTORY: 'aprendizaje_ingles_question_history_v1',
+  USER_NAME: 'aprendizaje_ingles_user_name'
 };
 
 // Claves heredadas de versiones anteriores para migración transparente sin pérdida de datos
@@ -51,6 +52,30 @@ const StorageManager = {
       console.warn('[Storage] No se pudieron migrar las claves de sessionStorage:', e);
     }
   },
+  // ===============================
+  // IDENTIFICACIÓN DE USUARIO
+  // ===============================
+  getUserName() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.USER_NAME);
+      if (!raw) return '';
+      return String(raw).replace(/\s+/g, ' ').trim().slice(0, 40);
+    } catch (e) {
+      return '';
+    }
+  },
+
+  setUserName(name) {
+    const cleaned = String(name || '').replace(/\s+/g, ' ').trim().slice(0, 40);
+    if (!cleaned) return '';
+    try {
+      localStorage.setItem(STORAGE_KEYS.USER_NAME, cleaned);
+    } catch (e) {
+      console.warn('[Storage] No se pudo guardar el nombre de usuario:', e);
+    }
+    return cleaned;
+  },
+
   // ===============================
   // CONFIGURACIÓN (Sonidos, etc)
   // ===============================
@@ -288,6 +313,7 @@ const StorageManager = {
     const backupData = {
       version: '1.0',
       exportDate: new Date().toISOString(),
+      userName: this.getUserName(),
       stats: this.getStats(),
       streak: this.getStreak(),
       errors: this.getErrorBank(),
@@ -306,6 +332,7 @@ const StorageManager = {
   importProgress(jsonString) {
     try {
       const data = JSON.parse(jsonString);
+      if (data.userName) this.setUserName(data.userName);
       if (data.stats) localStorage.setItem(STORAGE_KEYS.STATS, JSON.stringify(data.stats));
       if (data.streak) localStorage.setItem(STORAGE_KEYS.STREAK, JSON.stringify(data.streak));
       if (data.errors) localStorage.setItem(STORAGE_KEYS.ERRORS, JSON.stringify(data.errors));

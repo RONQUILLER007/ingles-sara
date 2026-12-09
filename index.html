@@ -47,7 +47,7 @@
   </script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./css/styles.css?v=24">
+  <link rel="stylesheet" href="./css/styles.css?v=25">
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-emerald-200">
 
@@ -495,6 +495,21 @@
         </p>
       </div>
 
+      <!-- 1.5 Perfil del Estudiante -->
+      <div class="space-y-2.5 pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between gap-2">
+          <label for="setting-user-name-input" class="block text-sm font-black text-slate-800">Estudiante</label>
+          <span class="text-xs font-bold text-slate-500">Activo: <strong id="settings-active-user-name" class="text-emerald-600">—</strong></span>
+        </div>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input type="text" id="setting-user-name-input" maxlength="40" autocomplete="given-name" placeholder="Ej. Sara, Carlos..." class="user-name-input flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors">
+          <button type="button" id="btn-save-user-name" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer shrink-0">
+            Guardar nombre
+          </button>
+        </div>
+        <p id="setting-user-name-error" class="text-xs font-bold text-rose-500 hidden">Escribe un nombre válido antes de guardar.</p>
+      </div>
+
       <!-- 2. Preferencias (Sonidos y Tema Oscuro) -->
       <div class="space-y-3 pt-3 border-t border-slate-100">
         <label class="block text-sm font-black text-slate-800">Preferencias</label>
@@ -551,16 +566,48 @@
     </div>
   </div>
 
+  <!-- ============================================================ -->
+  <!-- MODAL DE BIENVENIDA (PRIMERA VISITA - NOMBRE DEL ESTUDIANTE) -->
+  <!-- ============================================================ -->
+  <div id="welcome-name-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="welcome-modal-title">
+    <div class="welcome-modal-card bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-5 shadow-2xl animate-pop">
+      <div class="flex items-center gap-3">
+        <div class="w-11 h-11 rounded-2xl bg-gradient-to-br from-emerald-400 to-emerald-600 flex items-center justify-center shadow-md p-1.5 shrink-0">
+          <img src="./icons/icon.svg" alt="Logo" class="w-8 h-8">
+        </div>
+        <div>
+          <h3 id="welcome-modal-title" class="text-lg sm:text-xl font-black text-slate-900 leading-tight">¡Bienvenido/a!</h3>
+          <p class="text-xs font-bold text-emerald-600 uppercase tracking-wider">Aprendizaje de Inglés</p>
+        </div>
+      </div>
+
+      <p class="text-sm text-slate-600 font-medium leading-relaxed">
+        Escribe tu nombre para guardar tu perfil en este dispositivo. Podrás cambiarlo en cualquier momento desde Ajustes.
+      </p>
+
+      <form id="welcome-name-form" class="space-y-4" novalidate>
+        <div class="space-y-1.5">
+          <label for="welcome-name-input" class="block text-xs font-black uppercase tracking-wider text-slate-500">Tu nombre</label>
+          <input type="text" id="welcome-name-input" maxlength="40" autocomplete="given-name" placeholder="Ej. Sara, Carlos..." class="user-name-input w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-base font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors" required>
+          <p id="welcome-name-error" class="text-xs font-bold text-rose-500 hidden">Por favor, introduce tu nombre para empezar.</p>
+        </div>
+        <button type="submit" id="btn-welcome-start" class="btn-duo btn-duo-green w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider">
+          Empezar
+        </button>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notificaciones -->
   <div id="toast-notification" class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl hidden"></div>
 
   <!-- SCRIPTS DE LA APLICACIÓN -->
-  <script src="./js/contexto.js?v=24"></script>
-  <script src="./js/exam-bank.js?v=24"></script>
-  <script src="./js/storage.js?v=24"></script>
-  <script src="./js/audio.js?v=24"></script>
-  <script src="./js/gemini.js?v=24"></script>
-  <script src="./js/app.js?v=24"></script>
+  <script src="./js/contexto.js?v=25"></script>
+  <script src="./js/exam-bank.js?v=25"></script>
+  <script src="./js/storage.js?v=25"></script>
+  <script src="./js/audio.js?v=25"></script>
+  <script src="./js/gemini.js?v=25"></script>
+  <script src="./js/app.js?v=25"></script>
 
 </body>
 </html>

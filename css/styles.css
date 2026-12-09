@@ -1307,6 +1307,40 @@ body.dark-mode .no-hint-mode-tag {
   color: #5eead4;
 }
 
+/* Modal de bienvenida e input de nombre de estudiante (Modo Claro y Modo Oscuro) */
+body.dark-mode #welcome-name-modal .welcome-modal-card {
+  background-color: var(--bg-card);
+  border: 1px solid var(--border-color);
+  color: var(--text-primary);
+}
+
+body.dark-mode .user-name-input {
+  background-color: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  color: var(--text-primary) !important;
+}
+
+body.dark-mode .user-name-input::placeholder {
+  color: var(--text-secondary);
+}
+
+body.dark-mode .user-name-input:focus {
+  border-color: #10b981 !important;
+}
+
+body.dark-mode #settings-active-user-name {
+  color: #34d399 !important;
+}
+
+body.dark-mode #btn-save-user-name {
+  background-color: #059669;
+  color: #f8fafc;
+}
+
+body.dark-mode #btn-save-user-name:hover {
+  background-color: #10b981;
+}
+
 /* Accesibilidad: respetar prefers-reduced-motion */
 @media (prefers-reduced-motion: reduce) {
   *,

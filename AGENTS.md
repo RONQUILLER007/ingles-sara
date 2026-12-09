@@ -20,9 +20,10 @@ Este documento unifica las **reglas técnicas/operativas del proyecto** y el **t
    - **`mode3` (Cloze Test):** funciona por **1 relato completo** por sesión (no forzar a 5 relatos).
    - En `mode5` (Writing Lab), alternar de forma equilibrada entre *Sentence Upgrading* (`upgrading`) y *Paragraph Builder* (`builder`), priorizando al inicio de la tanda la mecánica con más ejercicios sin ver.
 
-4. **Banco de Errores sin Colisiones e Historial Limpio (`js/storage.js` y `js/app.js`):**
+4. **Banco de Errores sin Colisiones, Perfil Local e Historial Limpio (`js/storage.js` y `js/app.js`):**
    - Todos los fallos guardados deben usar IDs prefijados por modo (`mode1_${ex.id}`, `mode2_${ex.id}`, `mode3_${ex.id}`, `mode4_${ex.id}`, `mode5_${ex.id}`) mediante `StorageManager.normalizeErrorId(mode, rawId)`, y `addError()` debe comprobar tanto `id` como `mode`.
    - Las sesiones de repaso (`currentMode === 'review'`) **no deben contaminar** el historial de rotación normal (`recordQuestionInHistory`).
+   - Identificación ligera del estudiante en `localStorage` (`aprendizaje_ingles_user_name`) mediante `StorageManager.getUserName()` / `setUserName(name)` (limpieza de espacios y límite de 40 caracteres): si está vacío al abrir la app, mostrar el modal de bienvenida (`#welcome-name-modal`) una sola vez; permitir consultar y editar el nombre en cualquier momento desde el Modal de Ajustes (`#setting-user-name-input` + `#btn-save-user-name`).
 
 5. **Pistas en Inglés por Defecto e Interruptor "Sin pista" (`mode1` y `mode3`):**
    - Todas las pistas mostradas a la izquierda de los huecos deben estar **siempre en inglés por defecto** (formato de examen: verbo base en mayúsculas, `PREPOSITION` o etiqueta léxica breve). Nunca mostrar pistas en español ni huecos sin etiqueta en modo estándar.

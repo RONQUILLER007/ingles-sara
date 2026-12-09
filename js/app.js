@@ -72,8 +72,95 @@ const App = {
     // Cargar datos en la UI y entrada escalonada inicial
     this.updateHomeStats();
     this.setupEventListeners();
+    this.initUserName();
     this.checkPwaInstallPrompt();
     this.triggerAnimation(document.getElementById('home-screen'), 'animate-stagger');
+  },
+
+  // ==========================================
+  // IDENTIFICACIÓN LIGERA DEL ESTUDIANTE
+  // ==========================================
+  initUserName() {
+    this.syncUserNameUI();
+    if (!StorageManager.getUserName()) {
+      this.openWelcomeNameModal();
+    }
+  },
+
+  syncUserNameUI() {
+    const activeName = StorageManager.getUserName();
+    const displayEl = document.getElementById('settings-active-user-name');
+    const inputEl = document.getElementById('setting-user-name-input');
+    if (displayEl) {
+      displayEl.textContent = activeName || 'Sin definir';
+    }
+    if (inputEl && document.activeElement !== inputEl) {
+      inputEl.value = activeName;
+    }
+  },
+
+  openWelcomeNameModal() {
+    const modal = document.getElementById('welcome-name-modal');
+    const input = document.getElementById('welcome-name-input');
+    const errEl = document.getElementById('welcome-name-error');
+    if (!modal) return;
+
+    if (errEl) errEl.classList.add('hidden');
+    if (input) input.value = '';
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    setTimeout(() => {
+      input?.focus();
+    }, 80);
+  },
+
+  closeWelcomeNameModal() {
+    const modal = document.getElementById('welcome-name-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  },
+
+  handleWelcomeNameSubmit(e) {
+    if (e) e.preventDefault();
+    const input = document.getElementById('welcome-name-input');
+    const errEl = document.getElementById('welcome-name-error');
+    const saved = StorageManager.setUserName(input ? input.value : '');
+
+    if (!saved) {
+      if (errEl) errEl.classList.remove('hidden');
+      if (input) {
+        this.triggerAnimation(input, 'animate-shake');
+        input.focus();
+      }
+      return;
+    }
+
+    if (errEl) errEl.classList.add('hidden');
+    this.syncUserNameUI();
+    this.closeWelcomeNameModal();
+    this.showToast(`¡Hola, ${saved}! Ya puedes empezar a practicar.`);
+  },
+
+  handleSaveSettingsUserName() {
+    const input = document.getElementById('setting-user-name-input');
+    const errEl = document.getElementById('setting-user-name-error');
+    const saved = StorageManager.setUserName(input ? input.value : '');
+
+    if (!saved) {
+      if (errEl) errEl.classList.remove('hidden');
+      if (input) {
+        this.triggerAnimation(input, 'animate-shake');
+        input.focus();
+      }
+      return;
+    }
+
+    if (errEl) errEl.classList.add('hidden');
+    if (input) input.value = saved;
+    this.syncUserNameUI();
+    this.showToast(`Nombre actualizado a "${saved}".`);
   },
 
   // ==========================================
@@ -2089,6 +2176,8 @@ const App = {
 
     if (soundToggle) soundToggle.checked = settings.soundEnabled;
     if (darkToggle) darkToggle.checked = document.body.classList.contains('dark-mode');
+    this.syncUserNameUI();
+    document.getElementById('setting-user-name-error')?.classList.add('hidden');
 
     modal.classList.remove('hidden');
     modal.classList.add('flex');
@@ -2105,6 +2194,12 @@ const App = {
   saveSettings() {
     const soundToggle = document.getElementById('setting-sound-toggle');
     const darkToggle = document.getElementById('setting-dark-mode-toggle');
+    const nameInput = document.getElementById('setting-user-name-input');
+
+    if (nameInput && nameInput.value.trim()) {
+      StorageManager.setUserName(nameInput.value);
+      this.syncUserNameUI();
+    }
 
     if (darkToggle) {
       this.applyTheme(darkToggle.checked, true);
@@ -2192,6 +2287,22 @@ const App = {
     document.getElementById('gemini-status-pill')?.addEventListener('click', () => this.openSettingsModal());
     document.getElementById('btn-close-settings')?.addEventListener('click', () => this.closeSettingsModal());
     document.getElementById('btn-save-settings')?.addEventListener('click', () => this.saveSettings());
+
+    // Identificación de usuario (modal de bienvenida y edición en Ajustes)
+    document.getElementById('welcome-name-form')?.addEventListener('submit', (e) => this.handleWelcomeNameSubmit(e));
+    document.getElementById('welcome-name-input')?.addEventListener('input', () => {
+      document.getElementById('welcome-name-error')?.classList.add('hidden');
+    });
+    document.getElementById('btn-save-user-name')?.addEventListener('click', () => this.handleSaveSettingsUserName());
+    document.getElementById('setting-user-name-input')?.addEventListener('input', () => {
+      document.getElementById('setting-user-name-error')?.classList.add('hidden');
+    });
+    document.getElementById('setting-user-name-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.handleSaveSettingsUserName();
+      }
+    });
 
     // Exportar e Importar Progreso
     document.getElementById('btn-export-progress')?.addEventListener('click', () => {
