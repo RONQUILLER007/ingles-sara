@@ -1,5 +1,6 @@
 // Lógica principal de la aplicación PWA Aprendizaje de Inglés
 const QUESTION_HISTORY_KEY = 'aprendizaje_ingles_question_history_v1';
+const CONSULTAS_SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyBQFdB0_pDkxIp7SX251V65ZKKIM0eDy0bqa_slWV7v12999rqUnGcYs45piywaVy5/exec';
 const FIXED_SESSION_SIZES = {
   mode1: 5,
   mode2: 5,
@@ -35,7 +36,10 @@ const App = {
     mode3UserAnswers: {},
     // Para modo 5 (Paragraph Builder y envío a Gemini)
     mode5BuilderOrder: [],
-    lastGeminiPrompt: ''
+    lastGeminiPrompt: '',
+    // Estado de envío y cola offline de consultas
+    isSendingConsulta: false,
+    isFlushingConsultas: false
   },
 
   init() {
@@ -73,6 +77,7 @@ const App = {
     this.updateHomeStats();
     this.setupEventListeners();
     this.initUserName();
+    this.initConsultasSync();
     this.checkPwaInstallPrompt();
     this.triggerAnimation(document.getElementById('home-screen'), 'animate-stagger');
   },
@@ -161,6 +166,225 @@ const App = {
     if (input) input.value = saved;
     this.syncUserNameUI();
     this.showToast(`Nombre actualizado a "${saved}".`);
+  },
+
+  // ==========================================
+  // CONSULTAS / REPORTE DE ERRORES (APPS SCRIPT + COLA OFFLINE)
+  // ==========================================
+  initConsultasSync() {
+    window.addEventListener('online', () => {
+      this.flushPendingConsultas(true);
+    });
+    if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+      this.flushPendingConsultas(true);
+    }
+  },
+
+  getCurrentConsultaSnapshot() {
+    const exercise = this.state.sessionExercises[this.state.currentIndex];
+    if (!exercise) return null;
+
+    const currentMode = this.state.currentMode || 'mode1';
+    const isMode5Ex = exercise.type === 'upgrading' || exercise.type === 'builder' || Boolean(exercise.basic_sentence) || Array.isArray(exercise.scrambled_sentences);
+    const effectiveMode = currentMode === 'review'
+      ? (exercise.sourceMode || (isMode5Ex ? 'mode5' : exercise.options ? 'mode4' : (exercise.textTemplate || exercise.blanks) ? 'mode3' : exercise.original ? 'mode2' : 'mode1'))
+      : currentMode;
+
+    const exerciseId = exercise.errorBankId
+      ? String(exercise.errorBankId)
+      : StorageManager.normalizeErrorId(effectiveMode, exercise.id);
+
+    const user = StorageManager.getUserName() || 'Anónimo';
+    let context = '';
+    let expectedStr = '';
+    let userStr = '';
+
+    if (effectiveMode === 'mode1') {
+      context = String(exercise.sentence || '').trim();
+      const gaps = Array.isArray(exercise.gaps) ? exercise.gaps : [];
+      expectedStr = gaps.map((g, i) => `G${i + 1}: ${g.answer}`).join(' ; ');
+      userStr = gaps.map((g, i) => {
+        const val = (document.getElementById(`gap-${g.id}`)?.value || '').trim();
+        return `G${i + 1}: ${val || '(vacío)'}`;
+      }).join(' ; ');
+    } else if (effectiveMode === 'mode2') {
+      const kw = exercise.keyword || exercise.key_word || '';
+      context = `"${exercise.original || ''}" (${kw})`;
+      expectedStr = exercise.target || exercise.transformed || '';
+      userStr = (document.getElementById('rephrasing-input')?.value || '').trim() || '(vacío)';
+    } else if (effectiveMode === 'mode3') {
+      const title = exercise.title || 'Cloze Test';
+      const tpl = String(exercise.textTemplate || '').replace(/\s+/g, ' ').trim();
+      context = `${title}: ${tpl.slice(0, 260)}${tpl.length > 260 ? '…' : ''}`;
+      const gaps = Array.isArray(exercise.gaps) ? exercise.gaps : [];
+      expectedStr = gaps.map((g, i) => `#${i + 1}: ${g.answer}`).join(' ; ');
+      userStr = gaps.map((g, i) => {
+        const val = (document.getElementById(`cloze-gap-${g.id}`)?.value || '').trim();
+        return `#${i + 1}: ${val || '(vacío)'}`;
+      }).join(' ; ');
+    } else if (effectiveMode === 'mode4') {
+      context = String(exercise.question || '').trim();
+      expectedStr = exercise.correct_answer || (Array.isArray(exercise.options) ? exercise.options[exercise.correctIndex] : '') || '';
+      userStr = this.state.selectedOptionValue || '(sin seleccionar)';
+    } else if (effectiveMode === 'mode5') {
+      if (exercise.type === 'upgrading' || exercise.basic_sentence) {
+        const connectors = Array.isArray(exercise.target_connectors) ? exercise.target_connectors.join(', ') : '';
+        context = `[Writing Upgrading - ${exercise.essay_type || 'Essay'}] "${exercise.basic_sentence || ''}" (Conectores: ${connectors})`;
+        expectedStr = (Array.isArray(exercise.model_answers) && exercise.model_answers[0]) ? exercise.model_answers[0] : connectors;
+        userStr = (document.getElementById('writing-upgrading-input')?.value || '').trim() || '(vacío)';
+      } else {
+        const sentences = Array.isArray(exercise.scrambled_sentences) ? exercise.scrambled_sentences : [];
+        context = `[Writing Builder - ${exercise.essay_type || 'Essay'} / ${exercise.paragraph_role || ''}] ${sentences.join(' / ').slice(0, 260)}`;
+        expectedStr = Array.isArray(exercise.correct_order) ? exercise.correct_order.map(i => i + 1).join('-') : '';
+        userStr = Array.isArray(this.state.mode5BuilderOrder) && this.state.mode5BuilderOrder.length > 0
+          ? this.state.mode5BuilderOrder.map(i => i + 1).join('-')
+          : '(sin ordenar)';
+      }
+    }
+
+    return {
+      user,
+      mode: currentMode,
+      exerciseId,
+      context,
+      answers: `Esperada: ${expectedStr || '—'} | Usuario: ${userStr || '(vacío)'}`
+    };
+  },
+
+  openConsultaModal() {
+    const snapshot = this.getCurrentConsultaSnapshot();
+    const modal = document.getElementById('consulta-modal');
+    if (!snapshot || !modal) return;
+
+    const userEl = document.getElementById('consulta-meta-user');
+    const modeEl = document.getElementById('consulta-meta-mode');
+    const idEl = document.getElementById('consulta-meta-id');
+    const reasonEl = document.getElementById('consulta-reason-select');
+    const msgEl = document.getElementById('consulta-message-input');
+    const submitBtn = document.getElementById('btn-submit-consulta');
+
+    if (userEl) userEl.textContent = snapshot.user;
+    if (modeEl) modeEl.textContent = snapshot.mode;
+    if (idEl) idEl.textContent = snapshot.exerciseId;
+    if (reasonEl) reasonEl.selectedIndex = 0;
+    if (msgEl) msgEl.value = '';
+    if (submitBtn) {
+      submitBtn.disabled = false;
+      submitBtn.textContent = 'Enviar consulta';
+    }
+
+    modal.classList.remove('hidden');
+    modal.classList.add('flex');
+
+    setTimeout(() => {
+      msgEl?.focus();
+    }, 80);
+  },
+
+  closeConsultaModal() {
+    const modal = document.getElementById('consulta-modal');
+    if (!modal) return;
+    modal.classList.add('hidden');
+    modal.classList.remove('flex');
+  },
+
+  async sendConsultaPayload(payload) {
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { sent: false, offline: true };
+    }
+    try {
+      await fetch(CONSULTAS_SCRIPT_URL, {
+        method: 'POST',
+        mode: 'no-cors',
+        headers: { 'Content-Type': 'text/plain;charset=utf-8' },
+        body: JSON.stringify(payload)
+      });
+      return { sent: true, offline: false };
+    } catch (err) {
+      console.warn('[Consulta] Error de red al enviar consulta:', err);
+      return { sent: false, offline: true };
+    }
+  },
+
+  async handleConsultaSubmit(e) {
+    if (e) e.preventDefault();
+    if (this.state.isSendingConsulta) return;
+
+    const snapshot = this.getCurrentConsultaSnapshot();
+    if (!snapshot) return;
+
+    const reasonEl = document.getElementById('consulta-reason-select');
+    const msgEl = document.getElementById('consulta-message-input');
+    const submitBtn = document.getElementById('btn-submit-consulta');
+
+    const payload = {
+      user: snapshot.user,
+      mode: snapshot.mode,
+      exerciseId: snapshot.exerciseId,
+      context: snapshot.context,
+      answers: snapshot.answers,
+      reason: reasonEl ? reasonEl.value : 'Duda / Sugerencia',
+      message: (msgEl ? msgEl.value : '').trim()
+    };
+
+    this.state.isSendingConsulta = true;
+    if (submitBtn) {
+      submitBtn.disabled = true;
+      submitBtn.textContent = 'Enviando...';
+    }
+
+    try {
+      const result = await this.sendConsultaPayload(payload);
+      if (result.sent) {
+        this.closeConsultaModal();
+        this.showToast('Consulta enviada correctamente. ¡Gracias!');
+      } else {
+        StorageManager.enqueuePendingConsulta(payload);
+        this.closeConsultaModal();
+        this.showToast('Guardada sin conexión: se enviará automáticamente al volver internet', 4500);
+      }
+    } finally {
+      this.state.isSendingConsulta = false;
+      if (submitBtn) {
+        submitBtn.disabled = false;
+        submitBtn.textContent = 'Enviar consulta';
+      }
+    }
+  },
+
+  async flushPendingConsultas(showNotification = false) {
+    if (this.state.isFlushingConsultas) return;
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+
+    const pending = StorageManager.getPendingConsultas();
+    if (!pending.length) return;
+
+    this.state.isFlushingConsultas = true;
+    let sentCount = 0;
+    const remaining = [];
+
+    try {
+      for (let i = 0; i < pending.length; i++) {
+        const res = await this.sendConsultaPayload(pending[i]);
+        if (res.sent) {
+          sentCount += 1;
+        } else {
+          remaining.push(...pending.slice(i));
+          break;
+        }
+      }
+      StorageManager.savePendingConsultas(remaining);
+
+      if (sentCount > 0 && showNotification) {
+        this.showToast(
+          sentCount === 1
+            ? '1 consulta pendiente enviada automáticamente.'
+            : `${sentCount} consultas pendientes enviadas automáticamente.`
+        );
+      }
+    } finally {
+      this.state.isFlushingConsultas = false;
+    }
   },
 
   // ==========================================
@@ -2331,6 +2555,25 @@ const App = {
         StorageManager.resetAllProgress();
         this.updateHomeStats();
         this.showToast('Estadísticas reiniciadas.');
+      }
+    });
+
+    // Consultas / Reporte de errores en ejercicios
+    document.getElementById('btn-open-consulta')?.addEventListener('click', () => this.openConsultaModal());
+    document.getElementById('btn-close-consulta')?.addEventListener('click', () => this.closeConsultaModal());
+    document.getElementById('btn-cancel-consulta')?.addEventListener('click', () => this.closeConsultaModal());
+    document.getElementById('consulta-form')?.addEventListener('submit', (e) => this.handleConsultaSubmit(e));
+    document.getElementById('consulta-modal')?.addEventListener('click', (e) => {
+      if (e.target && e.target.id === 'consulta-modal') {
+        this.closeConsultaModal();
+      }
+    });
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape') {
+        const modal = document.getElementById('consulta-modal');
+        if (modal && !modal.classList.contains('hidden')) {
+          this.closeConsultaModal();
+        }
       }
     });
 

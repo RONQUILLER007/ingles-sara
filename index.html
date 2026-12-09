@@ -47,7 +47,7 @@
   </script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./css/styles.css?v=25">
+  <link rel="stylesheet" href="./css/styles.css?v=26">
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-emerald-200">
 
@@ -312,10 +312,14 @@
             <div id="session-progress-fill" class="duo-progress-fill w-0"></div>
           </div>
 
-          <!-- Contador de Ejercicios -->
-          <div class="flex items-center gap-2">
+          <!-- Contador de Ejercicios y Botón Consultar -->
+          <div class="flex items-center gap-2 shrink-0">
             <span id="session-mode-badge" class="hidden sm:inline-block px-2.5 py-1 rounded-xl text-xs font-black bg-slate-200 text-slate-700">Modo</span>
             <span id="session-counter" class="text-xs sm:text-sm font-black text-slate-500">1 de 5</span>
+            <button type="button" id="btn-open-consulta" class="btn-consulta-trigger inline-flex items-center gap-1.5 px-2.5 py-1.5 rounded-xl border border-slate-200 bg-white text-slate-600 hover:text-blue-600 hover:border-blue-300 hover:bg-blue-50 text-xs font-extrabold transition-all cursor-pointer shrink-0" title="Consultar o reportar un problema en este ejercicio">
+              <svg class="w-3.5 h-3.5 shrink-0" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.2" d="M8 10h.01M12 10h.01M16 10h.01M9 16H5a2 2 0 01-2-2V6a2 2 0 012-2h14a2 2 0 012 2v8a2 2 0 01-2 2h-5l-5 5v-5z"/></svg>
+              <span>Consultar</span>
+            </button>
           </div>
         </div>
       </div>
@@ -598,16 +602,68 @@
     </div>
   </div>
 
+  <!-- ============================================================ -->
+  <!-- MODAL DE CONSULTA / REPORTE DE EJERCICIO -->
+  <!-- ============================================================ -->
+  <div id="consulta-modal" class="fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-sm hidden items-center justify-center p-4" role="dialog" aria-modal="true" aria-labelledby="consulta-modal-title">
+    <div class="consulta-modal-card bg-white rounded-3xl max-w-md w-full p-6 sm:p-7 space-y-4 shadow-2xl animate-pop">
+      <div class="flex items-center justify-between pb-2.5 border-b border-slate-100">
+        <div class="flex items-center gap-2">
+          <span class="text-xl">💬</span>
+          <h3 id="consulta-modal-title" class="text-lg font-black text-slate-900">Consultar ejercicio</h3>
+        </div>
+        <button type="button" id="btn-close-consulta" class="p-1 rounded-xl text-slate-400 hover:text-slate-700 cursor-pointer" aria-label="Cerrar consulta">
+          <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2.5" d="M6 18L18 6M6 6l12 12"/></svg>
+        </button>
+      </div>
+
+      <!-- Línea informativa automática (Usuario, Modo e ID) -->
+      <div id="consulta-meta-info" class="consulta-meta-pill px-3.5 py-2 rounded-xl bg-slate-50 border border-slate-200 text-xs font-bold text-slate-600 flex flex-wrap items-center gap-x-2 gap-y-1">
+        <span>👤 <strong id="consulta-meta-user">Anónimo</strong></span>
+        <span class="text-slate-300">·</span>
+        <span>Modo: <strong id="consulta-meta-mode">—</strong></span>
+        <span class="text-slate-300">·</span>
+        <span>ID: <strong id="consulta-meta-id">—</strong></span>
+      </div>
+
+      <form id="consulta-form" class="space-y-4" novalidate>
+        <div class="space-y-1.5">
+          <label for="consulta-reason-select" class="block text-xs font-black uppercase tracking-wider text-slate-500">Motivo</label>
+          <select id="consulta-reason-select" class="consulta-field w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500 transition-colors cursor-pointer">
+            <option value="Mi respuesta también es válida">Mi respuesta también es válida</option>
+            <option value="Error en la corrección">Error en la corrección</option>
+            <option value="Errata en el enunciado">Errata en el enunciado</option>
+            <option value="Duda / Sugerencia">Duda / Sugerencia</option>
+          </select>
+        </div>
+
+        <div class="space-y-1.5">
+          <label for="consulta-message-input" class="block text-xs font-black uppercase tracking-wider text-slate-500">Comentario</label>
+          <textarea id="consulta-message-input" rows="3" maxlength="500" placeholder="Cuéntanos brevemente tu duda o qué has detectado..." class="consulta-field w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-semibold text-slate-800 focus:outline-none focus:border-blue-500 transition-colors resize-none"></textarea>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-1">
+          <button type="button" id="btn-cancel-consulta" class="px-4 py-2.5 rounded-xl text-xs font-extrabold text-slate-500 hover:text-slate-700 cursor-pointer">
+            Cancelar
+          </button>
+          <button type="submit" id="btn-submit-consulta" class="btn-duo btn-duo-blue px-5 py-2.5 rounded-xl font-black text-xs sm:text-sm uppercase tracking-wider">
+            Enviar consulta
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
   <!-- Toast Notificaciones -->
   <div id="toast-notification" class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl hidden"></div>
 
   <!-- SCRIPTS DE LA APLICACIÓN -->
-  <script src="./js/contexto.js?v=25"></script>
-  <script src="./js/exam-bank.js?v=25"></script>
-  <script src="./js/storage.js?v=25"></script>
-  <script src="./js/audio.js?v=25"></script>
-  <script src="./js/gemini.js?v=25"></script>
-  <script src="./js/app.js?v=25"></script>
+  <script src="./js/contexto.js?v=26"></script>
+  <script src="./js/exam-bank.js?v=26"></script>
+  <script src="./js/storage.js?v=26"></script>
+  <script src="./js/audio.js?v=26"></script>
+  <script src="./js/gemini.js?v=26"></script>
+  <script src="./js/app.js?v=26"></script>
 
 </body>
 </html>

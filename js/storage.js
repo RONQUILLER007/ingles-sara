@@ -5,7 +5,8 @@ const STORAGE_KEYS = {
   ERRORS: 'aprendizaje_ingles_error_bank',
   SETTINGS: 'aprendizaje_ingles_settings',
   HISTORY: 'aprendizaje_ingles_question_history_v1',
-  USER_NAME: 'aprendizaje_ingles_user_name'
+  USER_NAME: 'aprendizaje_ingles_user_name',
+  PENDING_CONSULTAS: 'aprendizaje_ingles_pending_consultas'
 };
 
 // Claves heredadas de versiones anteriores para migración transparente sin pérdida de datos
@@ -74,6 +75,36 @@ const StorageManager = {
       console.warn('[Storage] No se pudo guardar el nombre de usuario:', e);
     }
     return cleaned;
+  },
+
+  // ===============================
+  // COLA OFFLINE DE CONSULTAS
+  // ===============================
+  getPendingConsultas() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.PENDING_CONSULTAS);
+      if (!raw) return [];
+      const parsed = JSON.parse(raw);
+      return Array.isArray(parsed) ? parsed : [];
+    } catch (e) {
+      return [];
+    }
+  },
+
+  savePendingConsultas(list) {
+    try {
+      const safeList = Array.isArray(list) ? list : [];
+      localStorage.setItem(STORAGE_KEYS.PENDING_CONSULTAS, JSON.stringify(safeList));
+    } catch (e) {
+      console.warn('[Storage] No se pudo guardar la cola de consultas:', e);
+    }
+  },
+
+  enqueuePendingConsulta(payload) {
+    const current = this.getPendingConsultas();
+    current.push(payload);
+    this.savePendingConsultas(current);
+    return current.length;
   },
 
   // ===============================
