@@ -2130,6 +2130,7 @@ const App = {
     const iconContainer = document.getElementById('feedback-icon-container');
     const geminiActions = document.getElementById('feedback-gemini-actions');
     const geminiStatus = document.getElementById('gemini-send-status');
+    const geminiApiResponse = document.getElementById('gemini-api-response');
     const geminiSecondary = document.getElementById('gemini-secondary-actions');
     const geminiDirectBtn = document.getElementById('btn-open-gemini-direct');
     const geminiManualDetails = document.getElementById('gemini-manual-details');
@@ -2201,6 +2202,10 @@ const App = {
       geminiStatus.className = 'hidden p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
       geminiStatus.innerHTML = '';
     }
+    if (geminiApiResponse) {
+      geminiApiResponse.classList.add('hidden');
+      geminiApiResponse.textContent = '';
+    }
     if (geminiSecondary) geminiSecondary.classList.add('hidden');
     if (geminiDirectBtn) geminiDirectBtn.classList.add('hidden');
     if (geminiManualDetails) {
@@ -2232,6 +2237,11 @@ const App = {
     if (categoryBadge) categoryBadge.textContent = '';
     document.getElementById('feedback-gemini-actions')?.classList.add('hidden');
     document.getElementById('gemini-send-status')?.classList.add('hidden');
+    const apiResponseEl = document.getElementById('gemini-api-response');
+    if (apiResponseEl) {
+      apiResponseEl.classList.add('hidden');
+      apiResponseEl.textContent = '';
+    }
     document.getElementById('gemini-secondary-actions')?.classList.add('hidden');
     document.getElementById('btn-open-gemini-direct')?.classList.add('hidden');
     const manualDetails = document.getElementById('gemini-manual-details');
@@ -2279,11 +2289,102 @@ const App = {
     }
   },
 
+  async callGeminiApi(promptText) {
+    const apiKey = StorageManager.getGeminiApiKey();
+    if (!apiKey) {
+      return { ok: false, reason: 'no-key' };
+    }
+    if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+      return { ok: false, reason: 'network' };
+    }
+
+    const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
+    const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+    const timeoutId = controller ? setTimeout(() => controller.abort(), 60000) : null;
+
+    try {
+      const response = await fetch(endpoint, {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+          'x-goog-api-key': apiKey
+        },
+        body: JSON.stringify({
+          contents: [{ parts: [{ text: String(promptText || '') }] }],
+          generationConfig: {
+            temperature: 0.4,
+            maxOutputTokens: 2048
+          }
+        }),
+        signal: controller ? controller.signal : undefined
+      });
+
+      if (!response.ok) {
+        let errorPayload = null;
+        try {
+          errorPayload = await response.json();
+        } catch (e) {
+          errorPayload = null;
+        }
+        const errStatus = String(errorPayload?.error?.status || '');
+        const errMessage = String(errorPayload?.error?.message || '');
+        const errDetails = JSON.stringify(errorPayload?.error?.details || []);
+        const combined = `${errStatus} ${errMessage} ${errDetails}`;
+
+        if (response.status === 403 || (response.status === 400 && /API_KEY_INVALID|api key not valid/i.test(combined))) {
+          return { ok: false, reason: 'invalid-key', status: response.status };
+        }
+        if (response.status === 429) {
+          return { ok: false, reason: 'quota', status: 429 };
+        }
+        return { ok: false, reason: `http-${response.status}`, status: response.status };
+      }
+
+      const data = await response.json();
+      const parts = data?.candidates?.[0]?.content?.parts;
+      const text = Array.isArray(parts)
+        ? parts
+            .filter(p => p && typeof p.text === 'string')
+            .map(p => p.text)
+            .join('')
+            .trim()
+        : '';
+
+      if (!text) {
+        return { ok: false, reason: 'empty-response' };
+      }
+      return { ok: true, text };
+    } catch (err) {
+      if (err && err.name === 'AbortError') {
+        return { ok: false, reason: 'timeout' };
+      }
+      console.warn('[Gemini API] Error de red:', err);
+      return { ok: false, reason: 'network' };
+    } finally {
+      if (timeoutId !== null) clearTimeout(timeoutId);
+    }
+  },
+
+  getGeminiApiErrorMessage(reason, status = null) {
+    if (reason === 'no-key') return 'No hay clave guardada.';
+    if (reason === 'invalid-key') return 'La clave no es válida; revisa Ajustes.';
+    if (reason === 'quota') return 'Cuota agotada (429). Inténtalo más tarde.';
+    if (reason === 'network') return 'Sin conexión con la API de Gemini.';
+    if (reason === 'timeout') return 'La API de Gemini tardó demasiado en responder.';
+    if (reason === 'empty-response') return 'Gemini devolvió una respuesta vacía.';
+    if (typeof reason === 'string' && reason.startsWith('http-')) {
+      return `Error HTTP ${status || reason.slice(5)} de la API de Gemini.`;
+    }
+    return status ? `Error HTTP ${status} de la API de Gemini.` : 'No se pudo conectar con la API de Gemini.';
+  },
+
   async handleSendToGemini() {
     const promptText = this.state.lastGeminiPrompt;
     if (!promptText) return;
 
+    const sendBtn = document.getElementById('btn-send-to-gemini');
     const statusEl = document.getElementById('gemini-send-status');
+    const apiResponseEl = document.getElementById('gemini-api-response');
     const secondaryEl = document.getElementById('gemini-secondary-actions');
     const directOpenBtn = document.getElementById('btn-open-gemini-direct');
     const manualDetails = document.getElementById('gemini-manual-details');
@@ -2291,6 +2392,58 @@ const App = {
 
     if (fallbackTextarea) {
       fallbackTextarea.value = promptText;
+    }
+    if (apiResponseEl) {
+      apiResponseEl.classList.add('hidden');
+      apiResponseEl.textContent = '';
+    }
+
+    let apiFallbackPrefix = '';
+    const hasKey = Boolean(StorageManager.getGeminiApiKey());
+
+    if (hasKey) {
+      if (sendBtn) {
+        sendBtn.disabled = true;
+        const btnSpan = sendBtn.querySelector('span');
+        if (btnSpan) btnSpan.textContent = '⏳ Consultando a Gemini…';
+      }
+      if (statusEl) {
+        statusEl.className = 'gemini-status-ok p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+        statusEl.textContent = 'Consultando a Gemini…';
+      }
+      if (secondaryEl) secondaryEl.classList.add('hidden');
+      if (directOpenBtn) directOpenBtn.classList.add('hidden');
+      if (manualDetails) {
+        manualDetails.classList.add('hidden');
+        manualDetails.removeAttribute('open');
+      }
+
+      let apiResult;
+      try {
+        apiResult = await this.callGeminiApi(promptText);
+      } finally {
+        if (sendBtn) {
+          sendBtn.disabled = false;
+          const btnSpan = sendBtn.querySelector('span');
+          if (btnSpan) btnSpan.textContent = '✨ Corregir con Gemini';
+        }
+      }
+
+      if (apiResult && apiResult.ok) {
+        if (apiResponseEl) {
+          apiResponseEl.textContent = apiResult.text;
+          apiResponseEl.classList.remove('hidden');
+        }
+        if (statusEl) {
+          statusEl.className = 'gemini-status-ok p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+          statusEl.textContent = 'Corrección recibida de Gemini ✓';
+        }
+        this.showToast('Corrección recibida de Gemini ✓', 4000);
+        return;
+      }
+
+      const shortErr = this.getGeminiApiErrorMessage(apiResult?.reason, apiResult?.status);
+      apiFallbackPrefix = `${shortErr} Sigo con el método de copiar y pegar. `;
     }
 
     const copied = await this.copyTextToClipboard(promptText);
@@ -2311,24 +2464,24 @@ const App = {
       if (directOpenBtn) directOpenBtn.classList.add('hidden');
       if (manualDetails) manualDetails.removeAttribute('open');
       if (statusEl) {
-        statusEl.className = 'gemini-status-ok p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
-        statusEl.textContent = 'Prompt copiado ✓ — En la pestaña de Gemini solo tienes que pegar y pulsar Enviar';
+        statusEl.className = `${apiFallbackPrefix ? 'gemini-status-warn' : 'gemini-status-ok'} p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed`;
+        statusEl.textContent = `${apiFallbackPrefix}Prompt copiado ✓ — En la pestaña de Gemini solo tienes que pegar y pulsar Enviar`;
       }
-      this.showToast('Prompt copiado ✓ — Pega y pulsa Enviar en Gemini.', 4500);
+      this.showToast(`${apiFallbackPrefix}Prompt copiado ✓ — Pega y pulsa Enviar en Gemini.`, 4500);
     } else if (copied) {
       if (directOpenBtn) directOpenBtn.classList.remove('hidden');
       if (manualDetails) manualDetails.removeAttribute('open');
       if (statusEl) {
-        statusEl.className = 'gemini-status-ok p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
-        statusEl.textContent = 'Prompt copiado ✓ — Tu navegador bloqueó la pestaña automática. Pulsa "Abrir Gemini ahora", pega y pulsa Enviar.';
+        statusEl.className = `${apiFallbackPrefix ? 'gemini-status-warn' : 'gemini-status-ok'} p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed`;
+        statusEl.textContent = `${apiFallbackPrefix}Prompt copiado ✓ — Tu navegador bloqueó la pestaña automática. Pulsa "Abrir Gemini ahora", pega y pulsa Enviar.`;
       }
-      this.showToast('Prompt copiado ✓ — Pulsa "Abrir Gemini ahora".', 4500);
+      this.showToast(`${apiFallbackPrefix}Prompt copiado ✓ — Pulsa "Abrir Gemini ahora".`, 4500);
     } else {
       if (directOpenBtn) directOpenBtn.classList.remove('hidden');
       if (manualDetails) manualDetails.setAttribute('open', '');
       if (statusEl) {
         statusEl.className = 'gemini-status-warn p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
-        statusEl.textContent = 'Tu dispositivo bloqueó el portapapeles automático. Copia el prompt desde el desplegable de abajo y pulsa "Abrir Gemini ahora".';
+        statusEl.textContent = `${apiFallbackPrefix}Tu dispositivo bloqueó el portapapeles automático. Copia el prompt desde el desplegable de abajo y pulsa "Abrir Gemini ahora".`;
       }
       if (fallbackTextarea) {
         setTimeout(() => {
@@ -2337,7 +2490,7 @@ const App = {
           fallbackTextarea.setSelectionRange(0, fallbackTextarea.value.length);
         }, 60);
       }
-      this.showToast('Copia el prompt manualmente y pulsa "Abrir Gemini ahora".', 4500);
+      this.showToast(`${apiFallbackPrefix}Copia el prompt manualmente y pulsa "Abrir Gemini ahora".`, 4500);
     }
   },
 
@@ -2514,6 +2667,98 @@ const App = {
   // ==========================================
   // MODAL DE AJUSTES Y CONFIGURACIÓN
   // ==========================================
+  syncGeminiKeySettingsUI(overrideMessage = null, tone = 'neutral') {
+    const keyInput = document.getElementById('setting-gemini-key-input');
+    const statusEl = document.getElementById('gemini-key-status');
+    const hasKey = Boolean(StorageManager.getGeminiApiKey());
+
+    if (keyInput) {
+      keyInput.value = '';
+      keyInput.placeholder = hasKey
+        ? 'Clave ya guardada — pega otra para cambiarla'
+        : 'Pega aquí tu clave de Gemini (empieza por AIza...)';
+    }
+
+    if (statusEl) {
+      statusEl.className = 'text-xs font-bold text-slate-500';
+      if (overrideMessage) {
+        statusEl.textContent = overrideMessage;
+        if (tone === 'ok') statusEl.classList.add('gemini-key-status-ok');
+        else if (tone === 'warn') statusEl.classList.add('gemini-key-status-warn');
+        else if (tone === 'error') statusEl.classList.add('gemini-key-status-error');
+      } else if (hasKey) {
+        statusEl.textContent = 'Clave guardada en este dispositivo ✓';
+        statusEl.classList.add('gemini-key-status-ok');
+      } else {
+        statusEl.textContent = 'Sin clave guardada (se usa el modo copiar y pegar).';
+      }
+    }
+  },
+
+  handleSaveGeminiKey() {
+    const keyInput = document.getElementById('setting-gemini-key-input');
+    const rawVal = keyInput ? keyInput.value.trim() : '';
+
+    if (!rawVal) {
+      const hasKey = Boolean(StorageManager.getGeminiApiKey());
+      this.syncGeminiKeySettingsUI(
+        hasKey
+          ? 'Pega una clave nueva para cambiarla o pulsa «Borrar clave» para quitarla.'
+          : 'Pega primero tu clave de Gemini antes de guardar.',
+        'warn'
+      );
+      keyInput?.focus();
+      return;
+    }
+
+    StorageManager.setGeminiApiKey(rawVal);
+    this.syncGeminiKeySettingsUI('Clave guardada en este dispositivo ✓', 'ok');
+    this.showToast('Clave de Gemini guardada solo en este dispositivo ✓');
+  },
+
+  handleClearGeminiKey() {
+    StorageManager.clearGeminiApiKey();
+    this.syncGeminiKeySettingsUI('Clave borrada de este dispositivo.', 'neutral');
+    this.showToast('Clave de Gemini borrada de este dispositivo.');
+  },
+
+  async handleTestGeminiKey() {
+    const testBtn = document.getElementById('btn-test-gemini-key');
+    const statusEl = document.getElementById('gemini-key-status');
+
+    if (!StorageManager.getGeminiApiKey()) {
+      this.syncGeminiKeySettingsUI('Primero guarda una clave para poder probarla.', 'warn');
+      return;
+    }
+
+    if (testBtn) {
+      testBtn.disabled = true;
+      testBtn.textContent = 'Probando…';
+    }
+    if (statusEl) {
+      statusEl.className = 'text-xs font-bold text-slate-500';
+      statusEl.textContent = 'Probando clave con Gemini…';
+    }
+
+    try {
+      const res = await this.callGeminiApi('Responde únicamente: OK');
+      if (res.ok) {
+        const snippet = res.text.slice(0, 60);
+        this.syncGeminiKeySettingsUI(`Clave verificada ✓ (${snippet})`, 'ok');
+        this.showToast('Clave de Gemini válida y funcionando ✓');
+      } else {
+        const errMsg = this.getGeminiApiErrorMessage(res.reason, res.status);
+        this.syncGeminiKeySettingsUI(`Error al probar: ${errMsg}`, 'error');
+        this.showToast(`Error al probar clave: ${errMsg}`, 4500);
+      }
+    } finally {
+      if (testBtn) {
+        testBtn.disabled = false;
+        testBtn.textContent = 'Probar clave';
+      }
+    }
+  },
+
   openSettingsModal() {
     const modal = document.getElementById('settings-modal');
     if (!modal) return;
@@ -2525,6 +2770,7 @@ const App = {
     if (soundToggle) soundToggle.checked = settings.soundEnabled;
     if (darkToggle) darkToggle.checked = document.body.classList.contains('dark-mode');
     this.syncUserNameUI();
+    this.syncGeminiKeySettingsUI();
     document.getElementById('setting-user-name-error')?.classList.add('hidden');
 
     modal.classList.remove('hidden');
@@ -2636,6 +2882,17 @@ const App = {
     document.getElementById('gemini-status-pill')?.addEventListener('click', () => this.openSettingsModal());
     document.getElementById('btn-close-settings')?.addEventListener('click', () => this.closeSettingsModal());
     document.getElementById('btn-save-settings')?.addEventListener('click', () => this.saveSettings());
+
+    // Clave opcional de API de Gemini en Ajustes
+    document.getElementById('btn-save-gemini-key')?.addEventListener('click', () => this.handleSaveGeminiKey());
+    document.getElementById('btn-test-gemini-key')?.addEventListener('click', () => this.handleTestGeminiKey());
+    document.getElementById('btn-clear-gemini-key')?.addEventListener('click', () => this.handleClearGeminiKey());
+    document.getElementById('setting-gemini-key-input')?.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        this.handleSaveGeminiKey();
+      }
+    });
 
     // Identificación de usuario (modal de bienvenida y edición en Ajustes)
     document.getElementById('welcome-name-form')?.addEventListener('submit', (e) => this.handleWelcomeNameSubmit(e));

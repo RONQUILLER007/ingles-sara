@@ -7,7 +7,8 @@ const STORAGE_KEYS = {
   HISTORY: 'aprendizaje_ingles_question_history_v1',
   USER_NAME: 'aprendizaje_ingles_user_name',
   PENDING_CONSULTAS: 'aprendizaje_ingles_pending_consultas',
-  WRITING_DRAFTS: 'aprendizaje_ingles_writing_drafts'
+  WRITING_DRAFTS: 'aprendizaje_ingles_writing_drafts',
+  GEMINI_API_KEY: 'aprendizaje_ingles_gemini_api_key'
 };
 
 // Claves heredadas de versiones anteriores para migración transparente sin pérdida de datos
@@ -158,6 +159,40 @@ const StorageManager = {
       }
     } catch (e) {
       console.warn('[Storage] No se pudo limpiar el borrador de Writing:', e);
+    }
+  },
+
+  // ===============================
+  // CLAVE API DE GEMINI (SOLO EN ESTE DISPOSITIVO, FUERA DE SETTINGS/BACKUP)
+  // ===============================
+  getGeminiApiKey() {
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.GEMINI_API_KEY);
+      return raw ? String(raw).trim() : '';
+    } catch (e) {
+      return '';
+    }
+  },
+
+  setGeminiApiKey(key) {
+    const cleaned = String(key || '').trim();
+    if (!cleaned) {
+      this.clearGeminiApiKey();
+      return '';
+    }
+    try {
+      localStorage.setItem(STORAGE_KEYS.GEMINI_API_KEY, cleaned);
+    } catch (e) {
+      console.warn('[Storage] No se pudo guardar la clave de Gemini:', e);
+    }
+    return cleaned;
+  },
+
+  clearGeminiApiKey() {
+    try {
+      localStorage.removeItem(STORAGE_KEYS.GEMINI_API_KEY);
+    } catch (e) {
+      console.warn('[Storage] No se pudo borrar la clave de Gemini:', e);
     }
   },
 

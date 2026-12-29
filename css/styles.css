@@ -1257,6 +1257,100 @@ body.dark-mode #btn-select-fallback-gemini {
   color: #60a5fa;
 }
 
+/* Respuesta directa de la API de Gemini y sección de clave en Ajustes */
+.gemini-api-response-box {
+  background-color: #ffffff;
+  border-color: #93c5fd;
+  color: #1e293b;
+  overflow-wrap: anywhere;
+  box-shadow: 0 2px 10px -4px rgba(37, 99, 235, 0.16);
+}
+
+body.dark-mode .gemini-api-response-box {
+  background-color: #0f172a;
+  border-color: #3b82f6;
+  color: #f1f5f9;
+  box-shadow: 0 4px 14px -4px rgba(0, 0, 0, 0.5);
+}
+
+body.dark-mode #gemini-key-section {
+  border-color: #334155 !important;
+}
+
+body.dark-mode .gemini-key-input {
+  background-color: var(--input-bg) !important;
+  border-color: var(--input-border) !important;
+  color: var(--text-primary) !important;
+}
+
+body.dark-mode .gemini-key-input::placeholder {
+  color: var(--text-secondary);
+}
+
+body.dark-mode .gemini-key-input:focus {
+  border-color: #3b82f6 !important;
+}
+
+body.dark-mode #btn-save-gemini-key {
+  background-color: #2563eb;
+  color: #f8fafc;
+}
+
+body.dark-mode #btn-save-gemini-key:hover {
+  background-color: #3b82f6;
+}
+
+body.dark-mode .gemini-key-action-secondary {
+  background-color: #0f172a !important;
+  border-color: #475569 !important;
+  color: #e2e8f0 !important;
+}
+
+body.dark-mode .gemini-key-action-secondary:hover:not(:disabled) {
+  background-color: #1e293b !important;
+  border-color: #64748b !important;
+}
+
+body.dark-mode .gemini-key-action-danger {
+  background-color: rgba(136, 19, 55, 0.35) !important;
+  border-color: #be123c !important;
+  color: #fda4af !important;
+}
+
+body.dark-mode .gemini-key-action-danger:hover {
+  background-color: rgba(159, 18, 57, 0.55) !important;
+}
+
+.gemini-key-status-ok {
+  color: #059669 !important;
+}
+
+.gemini-key-status-warn {
+  color: #d97706 !important;
+}
+
+.gemini-key-status-error {
+  color: #e11d48 !important;
+}
+
+body.dark-mode .gemini-key-status-ok {
+  color: #34d399 !important;
+}
+
+body.dark-mode .gemini-key-status-warn {
+  color: #fbbf24 !important;
+}
+
+body.dark-mode .gemini-key-status-error {
+  color: #fb7185 !important;
+}
+
+.gemini-key-action-secondary:disabled,
+#btn-send-to-gemini:disabled {
+  opacity: 0.65;
+  cursor: wait;
+}
+
 /* Sombras, brillos y estado Rephrasing en Modo Oscuro */
 body.dark-mode #rephrasing-input.correct {
   background-color: rgba(20, 83, 45, 0.45) !important;

@@ -47,7 +47,7 @@
   </script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./css/styles.css?v=27">
+  <link rel="stylesheet" href="./css/styles.css?v=28">
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-emerald-200">
 
@@ -357,6 +357,8 @@
 
           <div id="gemini-send-status" class="hidden p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed"></div>
 
+          <div id="gemini-api-response" class="gemini-api-response-box hidden p-4 rounded-2xl border-2 text-xs sm:text-sm leading-relaxed font-medium" style="white-space:pre-wrap"></div>
+
           <div id="gemini-secondary-actions" class="hidden flex flex-wrap items-center gap-2">
             <button type="button" id="btn-recopy-gemini" class="gemini-secondary-btn px-3.5 py-2 rounded-xl text-xs font-extrabold border-2 transition-colors cursor-pointer">
               📋 Copiar de nuevo
@@ -566,7 +568,30 @@
         <p>Abre este enlace en Google Chrome desde la tablet, toca en los tres puntos superiores (⋮) y elige <strong>"Añadir a pantalla de inicio"</strong> para tenerla como app nativa.</p>
       </div>
 
-      <!-- 5. Reiniciar Progreso -->
+      <!-- 5. Gemini con tu clave (opcional) -->
+      <div id="gemini-key-section" class="space-y-3 pt-3 border-t border-slate-100">
+        <div class="flex items-center justify-between gap-2">
+          <label for="setting-gemini-key-input" class="block text-sm font-black text-slate-800">5. Gemini con tu clave (opcional)</label>
+        </div>
+        <p class="text-xs text-slate-500 font-medium leading-relaxed">
+          Si introduces tu clave gratuita de Google AI Studio, el botón «Corregir con Gemini» pedirá la corrección directamente a Gemini y mostrará la respuesta dentro de la app, sin copiar ni pegar. La clave se guarda SOLO en este dispositivo, nunca se sube a GitHub ni sale en las copias de seguridad. Sin clave, todo sigue como hasta ahora.
+        </p>
+        <input type="password" id="setting-gemini-key-input" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave de Gemini (empieza por AIza...)" class="gemini-key-input w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500 transition-colors">
+        <div class="flex flex-wrap gap-2">
+          <button type="button" id="btn-save-gemini-key" class="px-3.5 py-2 rounded-xl bg-blue-600 hover:bg-blue-700 text-white font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer">
+            Guardar clave
+          </button>
+          <button type="button" id="btn-test-gemini-key" class="gemini-key-action-secondary px-3.5 py-2 rounded-xl bg-slate-100 hover:bg-slate-200 border border-slate-300 text-slate-700 font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer">
+            Probar clave
+          </button>
+          <button type="button" id="btn-clear-gemini-key" class="gemini-key-action-danger px-3.5 py-2 rounded-xl bg-rose-50 hover:bg-rose-100 border border-rose-200 text-rose-600 font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer">
+            Borrar clave
+          </button>
+        </div>
+        <p id="gemini-key-status" class="text-xs font-bold text-slate-500">Sin clave guardada (se usa el modo copiar y pegar).</p>
+      </div>
+
+      <!-- 6. Reiniciar Progreso -->
       <div class="pt-2">
         <button id="btn-reset-stats" class="text-xs font-bold text-rose-500 hover:text-rose-700">
           Reiniciar todas las estadísticas y banco de errores
@@ -671,12 +696,12 @@
   <div id="toast-notification" class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl hidden"></div>
 
   <!-- SCRIPTS DE LA APLICACIÓN -->
-  <script src="./js/contexto.js?v=27"></script>
-  <script src="./js/exam-bank.js?v=27"></script>
-  <script src="./js/storage.js?v=27"></script>
-  <script src="./js/audio.js?v=27"></script>
-  <script src="./js/gemini.js?v=27"></script>
-  <script src="./js/app.js?v=27"></script>
+  <script src="./js/contexto.js?v=28"></script>
+  <script src="./js/exam-bank.js?v=28"></script>
+  <script src="./js/storage.js?v=28"></script>
+  <script src="./js/audio.js?v=28"></script>
+  <script src="./js/gemini.js?v=28"></script>
+  <script src="./js/app.js?v=28"></script>
 
 </body>
 </html>
