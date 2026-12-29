@@ -39,6 +39,11 @@ const App = {
     lastGeminiPrompt: '',
     activeWritingDraftKey: null,
     writingDraftSaveTimer: null,
+    // Generación y explicación con Gemini (v30)
+    isAiGeneratedSession: false,
+    isGeneratingAiExercise: false,
+    lastExplainContext: null,
+    isExplainingWithGemini: false,
     // Estado de envío y cola offline de consultas
     isSendingConsulta: false,
     isFlushingConsultas: false
@@ -493,8 +498,12 @@ const App = {
     }
   },
 
+  isAiExercise(ex) {
+    return Boolean(ex && (ex.isAiGenerated || String(ex.id || '').startsWith('ai_')));
+  },
+
   recordQuestionInHistory(modeKey, questionId) {
-    if (this.state.currentMode === 'review') {
+    if (this.state.currentMode === 'review' || String(questionId || '').startsWith('ai_')) {
       return;
     }
     if (!modeKey || !this.state.sessionHistory[modeKey] || questionId === undefined || questionId === null) {
@@ -673,6 +682,19 @@ const App = {
       `;
       geminiStatus.className = "inline-flex items-center gap-2 px-3 py-1.5 rounded-full bg-emerald-50 border border-emerald-200 cursor-pointer";
     }
+
+    this.syncGeminiFeatureButtons();
+  },
+
+  syncGeminiFeatureButtons() {
+    const hasKey = Boolean(StorageManager.getGeminiApiKey());
+    document.querySelectorAll('.btn-gemini-generate').forEach(btn => {
+      btn.classList.toggle('hidden', !hasKey);
+    });
+    const explainActions = document.getElementById('feedback-gemini-explain-actions');
+    if (explainActions) {
+      explainActions.classList.toggle('hidden', !(hasKey && this.state.lastExplainContext));
+    }
   },
 
   updateModeStatBadge(elementId, modeData) {
@@ -695,6 +717,7 @@ const App = {
   // ==========================================
   startSession(modeKey) {
     this.state.currentMode = modeKey;
+    this.state.isAiGeneratedSession = false;
     this.state.currentIndex = 0;
     this.state.sessionResults = [];
     this.state.selectedOption = null;
@@ -772,6 +795,10 @@ const App = {
     if (!exercise) {
       this.finishSession();
       return;
+    }
+
+    if (this.isAiExercise(exercise)) {
+      modeBadge.textContent = `✨ IA · ${modeTitles[this.state.currentMode] || 'Práctica'}`;
     }
 
     // Normalizar una única vez y persistir en el estado de sesión para mantener intacto el orden de opciones
@@ -1146,7 +1173,7 @@ const App = {
     const ex = GeminiClient.normalizeExercise('mode5', rawEx);
 
     if (ex.type === 'upgrading') {
-      const draftKey = `mode5_upgrading_${ex.id}`;
+      const draftKey = this.isAiExercise(ex) ? 'mode5_upgrading_ai_temp' : `mode5_upgrading_${ex.id}`;
       this.state.activeWritingDraftKey = draftKey;
       const savedDraft = StorageManager.getWritingDraft(draftKey);
       const targetRange = this.getWritingTargetRange(ex);
@@ -1513,7 +1540,8 @@ const App = {
   // Comprobar Modo 1
   checkMode1(rawEx) {
     const ex = GeminiClient.normalizeExercise('mode1', rawEx);
-    if (!ex.isFromErrorBank && this.state.currentMode !== 'review') {
+    const isAi = this.isAiExercise(ex);
+    if (!isAi && !ex.isFromErrorBank && this.state.currentMode !== 'review') {
       this.recordQuestionInHistory('mode1', ex.id);
     }
 
@@ -1568,6 +1596,15 @@ const App = {
       .join(' | ');
 
     const mode1Category = ex.category || 'Tiempos Verbales';
+    const mode1ExplainCtx = {
+      mode: 'mode1',
+      exerciseText: ex.sentence || '',
+      userAnswer: userAnswers.join(' / ') || '(vacío)',
+      correctAnswer: expectedAnswers,
+      verdict: allCorrect ? (hasWasWerePartial ? 'medio válido (was/were informal)' : 'acertó') : 'falló',
+      category: mode1Category,
+      rule: hasWasWerePartial ? `${ex.rule}\n\n${GeminiClient.WERE_VS_WAS_NOTE}` : ex.rule
+    };
 
     if (allCorrect) {
       SoundEffects.playCorrect();
@@ -1578,7 +1615,8 @@ const App = {
           message: 'Has escrito "was / wasn\'t", aceptable en inglés informal en 1ª y 3ª persona del singular, pero en examen se recomienda "were / weren\'t".',
           rule: `${ex.rule}\n\n${GeminiClient.WERE_VS_WAS_NOTE}`,
           expectedText: `Forma estándar de examen: ${expectedAnswers}`,
-          category: mode1Category
+          category: mode1Category,
+          explainContext: mode1ExplainCtx
         });
       } else if (useRelaxed && hasFlexibleMatch) {
         this.showFeedback({
@@ -1587,7 +1625,8 @@ const App = {
           message: 'Tu respuesta encaja gramatical y contextualmente en la frase (corrección flexible activa).',
           rule: ex.rule,
           expectedText: `Ejemplos de respuestas habituales: ${exampleAnswers}`,
-          category: mode1Category
+          category: mode1Category,
+          explainContext: mode1ExplainCtx
         });
       } else {
         this.showFeedback({
@@ -1596,7 +1635,8 @@ const App = {
           message: 'Has aplicado la forma verbal o preposición exacta que pide la frase.',
           rule: ex.rule,
           expectedText: `Forma correcta: ${expectedAnswers}`,
-          category: mode1Category
+          category: mode1Category,
+          explainContext: mode1ExplainCtx
         });
       }
       StorageManager.recordResult('mode1', true);
@@ -1611,18 +1651,21 @@ const App = {
         message: `Tu respuesta: "${userAnswers.join(' / ') || '—'}"`,
         rule: ex.rule,
         expectedText: `Respuesta correcta: ${expectedAnswers}`,
-        category: mode1Category
+        category: mode1Category,
+        explainContext: mode1ExplainCtx
       });
       StorageManager.recordResult('mode1', false);
-      StorageManager.addError({
-        id: StorageManager.normalizeErrorId('mode1', ex.id),
-        mode: 'mode1',
-        question: ex.sentence,
-        userAnswer: userAnswers.join(' / '),
-        correctAnswer: expectedAnswers,
-        explanation: ex.rule,
-        rawExercise: ex
-      });
+      if (!isAi) {
+        StorageManager.addError({
+          id: StorageManager.normalizeErrorId('mode1', ex.id),
+          mode: 'mode1',
+          question: ex.sentence,
+          userAnswer: userAnswers.join(' / '),
+          correctAnswer: expectedAnswers,
+          explanation: ex.rule,
+          rawExercise: ex
+        });
+      }
     }
 
     this.state.sessionResults.push({ isCorrect: allCorrect });
@@ -1632,7 +1675,8 @@ const App = {
   // Comprobar Modo 2: Rephrasing con validación flexible offline
   async checkMode2(rawEx) {
     const ex = GeminiClient.normalizeExercise('mode2', rawEx);
-    if (!ex.isFromErrorBank && this.state.currentMode !== 'review') {
+    const isAi = this.isAiExercise(ex);
+    if (!isAi && !ex.isFromErrorBank && this.state.currentMode !== 'review') {
       this.recordQuestionInHistory('mode2', ex.id);
     }
 
@@ -1651,6 +1695,16 @@ const App = {
     }
 
     const mode2Category = ex.category || 'Rephrasing';
+    const mode2Rule = result.isWasWerePartial ? `${ex.rule}\n\n${GeminiClient.WERE_VS_WAS_NOTE}` : ex.rule;
+    const mode2ExplainCtx = {
+      mode: 'mode2',
+      exerciseText: `Frase original: "${ex.original}" | Palabra clave obligatoria: (${ex.keyword})`,
+      userAnswer: val || '(vacío)',
+      correctAnswer: ex.target,
+      verdict: result.isValid ? (result.isPartial ? 'medio válido / casi perfecta' : 'acertó') : 'falló',
+      category: mode2Category,
+      rule: mode2Rule
+    };
 
     if (result.isValid) {
       SoundEffects.playCorrect();
@@ -1662,9 +1716,10 @@ const App = {
             ? '¡Casi perfecta! Válida'
             : '¡Correcto! Transformación impecable',
         message: result.feedback,
-        rule: result.isWasWerePartial ? `${ex.rule}\n\n${GeminiClient.WERE_VS_WAS_NOTE}` : ex.rule,
+        rule: mode2Rule,
         expectedText: result.isWasWerePartial ? `Solución estándar de examen: "${ex.target}"` : `Solución oficial: "${ex.target}"`,
-        category: mode2Category
+        category: mode2Category,
+        explainContext: mode2ExplainCtx
       });
       StorageManager.recordResult('mode2', true);
 
@@ -1680,18 +1735,21 @@ const App = {
         message: result.feedback,
         rule: ex.rule,
         expectedText: `Solución correcta: "${ex.target}"`,
-        category: mode2Category
+        category: mode2Category,
+        explainContext: mode2ExplainCtx
       });
       StorageManager.recordResult('mode2', false);
-      StorageManager.addError({
-        id: StorageManager.normalizeErrorId('mode2', ex.id),
-        mode: 'mode2',
-        question: `Original: "${ex.original}" (${ex.keyword})`,
-        userAnswer: val,
-        correctAnswer: ex.target,
-        explanation: ex.rule,
-        rawExercise: ex
-      });
+      if (!isAi) {
+        StorageManager.addError({
+          id: StorageManager.normalizeErrorId('mode2', ex.id),
+          mode: 'mode2',
+          question: `Original: "${ex.original}" (${ex.keyword})`,
+          userAnswer: val,
+          correctAnswer: ex.target,
+          explanation: ex.rule,
+          rawExercise: ex
+        });
+      }
     }
 
     this.state.sessionResults.push({ isCorrect: result.isValid });
@@ -1701,7 +1759,8 @@ const App = {
   // Comprobar Modo 3: Cloze Test (revisa todos los huecos)
   checkMode3(rawEx) {
     const ex = GeminiClient.normalizeExercise('mode3', rawEx);
-    if (!ex.isFromErrorBank && this.state.currentMode !== 'review') {
+    const isAi = this.isAiExercise(ex);
+    if (!isAi && !ex.isFromErrorBank && this.state.currentMode !== 'review') {
       this.recordQuestionInHistory('mode3', ex.id);
     }
 
@@ -1711,10 +1770,12 @@ const App = {
     let hasWasWerePartial = false;
     const totalGaps = ex.gaps.length;
     const breakdown = [];
+    const userGapSummary = [];
 
     ex.gaps.forEach((gap, index) => {
       const input = document.getElementById(`cloze-gap-${gap.id}`);
       const val = (input?.value || '').trim();
+      userGapSummary.push(`#${index + 1}: "${val || '(vacío)'}"`);
 
       let isGapCorrect = false;
       let isGapPartial = false;
@@ -1767,6 +1828,15 @@ const App = {
     const effectiveRule = hasWasWerePartial
       ? `${ex.generalRule}\n\n${GeminiClient.WERE_VS_WAS_NOTE}`
       : ex.generalRule;
+    const mode3ExplainCtx = {
+      mode: 'mode3',
+      exerciseText: `Relato "${ex.title || 'Cloze Test'}": ${String(ex.textTemplate || '').slice(0, 600)}`,
+      userAnswer: `${correctCount}/${totalGaps} aciertos (${userGapSummary.join(' · ')})`,
+      correctAnswer: fullSolutions,
+      verdict: isAllOrMostCorrect ? (hasWasWerePartial ? 'medio válido (was/were)' : 'acertó') : isPassing ? 'parcialmente acertado' : 'falló',
+      category: mode3Category,
+      rule: effectiveRule
+    };
 
     if (isAllOrMostCorrect) {
       SoundEffects.playCorrect();
@@ -1777,7 +1847,8 @@ const App = {
           message: 'Has usado "was / wasn\'t" en 1ª o 3ª persona del singular; en examen formal prioriza "were / weren\'t".',
           rule: effectiveRule,
           expectedText: `Respuestas estándar: ${fullSolutions}`,
-          category: mode3Category
+          category: mode3Category,
+          explainContext: mode3ExplainCtx
         });
       } else if (useRelaxed && hasFlexibleMatch) {
         this.showFeedback({
@@ -1786,7 +1857,8 @@ const App = {
           message: 'Tus respuestas mantienen coherencia con el contexto (corrección flexible activa).',
           rule: effectiveRule,
           expectedText: `Ejemplos de respuestas habituales: ${fullExamples}`,
-          category: mode3Category
+          category: mode3Category,
+          explainContext: mode3ExplainCtx
         });
       } else {
         this.showFeedback({
@@ -1795,7 +1867,8 @@ const App = {
           message: 'Has clavado todas las palabras del texto.',
           rule: effectiveRule,
           expectedText: `Respuestas: ${fullSolutions}`,
-          category: mode3Category
+          category: mode3Category,
+          explainContext: mode3ExplainCtx
         });
       }
       StorageManager.recordResult('mode3', true, 25);
@@ -1820,7 +1893,8 @@ const App = {
         expectedText: useRelaxed && hasFlexibleMatch
           ? `Correcciones pendientes: ${breakdown.join(' · ')}\nEjemplos habituales: ${fullExamples}`
           : `Correcciones pendientes: ${breakdown.join(' · ')}`,
-        category: mode3Category
+        category: mode3Category,
+        explainContext: mode3ExplainCtx
       });
       StorageManager.recordResult('mode3', true, 15);
       if (ex.isFromErrorBank && ex.errorBankId) {
@@ -1834,18 +1908,21 @@ const App = {
         message: 'Revisa las palabras correctas para cada hueco:',
         rule: ex.generalRule,
         expectedText: breakdown.join(' · '),
-        category: mode3Category
+        category: mode3Category,
+        explainContext: mode3ExplainCtx
       });
       StorageManager.recordResult('mode3', false);
-      StorageManager.addError({
-        id: StorageManager.normalizeErrorId('mode3', ex.id),
-        mode: 'mode3',
-        question: `Cloze: ${ex.title}`,
-        userAnswer: `${correctCount}/${totalGaps} aciertos`,
-        correctAnswer: ex.gaps.map((g, i) => `#${i + 1}: ${g.answer}`).join(', '),
-        explanation: ex.generalRule,
-        rawExercise: ex
-      });
+      if (!isAi) {
+        StorageManager.addError({
+          id: StorageManager.normalizeErrorId('mode3', ex.id),
+          mode: 'mode3',
+          question: `Cloze: ${ex.title}`,
+          userAnswer: `${correctCount}/${totalGaps} aciertos`,
+          correctAnswer: ex.gaps.map((g, i) => `#${i + 1}: ${g.answer}`).join(', '),
+          explanation: ex.generalRule,
+          rawExercise: ex
+        });
+      }
     }
 
     this.state.sessionResults.push({ 
@@ -1859,7 +1936,8 @@ const App = {
   // Comprobar Modo 4: Test Teórico (Validación estricta por valor de texto exacto de la respuesta)
   checkMode4(rawEx) {
     const ex = GeminiClient.normalizeExercise('mode4', rawEx);
-    if (!ex.isFromErrorBank && this.state.currentMode !== 'review') {
+    const isAi = this.isAiExercise(ex);
+    if (!isAi && !ex.isFromErrorBank && this.state.currentMode !== 'review') {
       this.recordQuestionInHistory('mode4', ex.id);
     }
 
@@ -1894,6 +1972,15 @@ const App = {
 
     const detailedExplanation = GeminiClient.buildMode4DetailedExplanation(ex, selectedText, isCorrect);
     const mode4Category = ex.category || 'Test Teórico';
+    const mode4ExplainCtx = {
+      mode: 'mode4',
+      exerciseText: `${ex.question} | Opciones: ${(ex.options || []).join(' / ')}`,
+      userAnswer: selectedText || '(sin seleccionar)',
+      correctAnswer: correctAns,
+      verdict: isCorrect ? 'acertó' : 'falló',
+      category: mode4Category,
+      rule: detailedExplanation
+    };
 
     if (isCorrect) {
       SoundEffects.playCorrect();
@@ -1903,7 +1990,8 @@ const App = {
         message: 'Has elegido la opción exacta.',
         rule: detailedExplanation,
         expectedText: null,
-        category: mode4Category
+        category: mode4Category,
+        explainContext: mode4ExplainCtx
       });
       StorageManager.recordResult('mode4', true);
       if (ex.isFromErrorBank && ex.errorBankId) {
@@ -1918,18 +2006,21 @@ const App = {
         message: `Tu respuesta: "${selectedText || '—'}"`,
         rule: detailedExplanation,
         expectedText: `Respuesta correcta (${letterPrefix}"${correctAns}")`,
-        category: mode4Category
+        category: mode4Category,
+        explainContext: mode4ExplainCtx
       });
       StorageManager.recordResult('mode4', false);
-      StorageManager.addError({
-        id: StorageManager.normalizeErrorId('mode4', ex.id),
-        mode: 'mode4',
-        question: ex.question,
-        userAnswer: selectedText,
-        correctAnswer: correctAns,
-        explanation: detailedExplanation,
-        rawExercise: ex
-      });
+      if (!isAi) {
+        StorageManager.addError({
+          id: StorageManager.normalizeErrorId('mode4', ex.id),
+          mode: 'mode4',
+          question: ex.question,
+          userAnswer: selectedText,
+          correctAnswer: correctAns,
+          explanation: detailedExplanation,
+          rawExercise: ex
+        });
+      }
     }
 
     this.state.sessionResults.push({ isCorrect });
@@ -1966,7 +2057,8 @@ const App = {
   // Comprobar Modo 5: Writing Lab (Sentence Upgrading y Paragraph Builder)
   checkMode5(rawEx) {
     const ex = GeminiClient.normalizeExercise('mode5', rawEx);
-    if (!ex.isFromErrorBank && this.state.currentMode !== 'review') {
+    const isAi = this.isAiExercise(ex);
+    if (!isAi && !ex.isFromErrorBank && this.state.currentMode !== 'review') {
       this.recordQuestionInHistory('mode5', ex.id);
     }
     const errorItemId = StorageManager.normalizeErrorId('mode5', ex.id);
@@ -2017,15 +2109,17 @@ const App = {
           category: mode5UpgradingCategory
         });
         StorageManager.recordResult('mode5', false);
-        StorageManager.addError({
-          id: errorItemId,
-          mode: 'mode5',
-          question: `[${ex.essay_type}] Mejora: "${ex.basic_sentence}" (Conectores: ${ex.target_connectors.join(', ')})`,
-          userAnswer: val,
-          correctAnswer: ex.model_answers[0] || '',
-          explanation: ex.explanation,
-          rawExercise: ex
-        });
+        if (!isAi) {
+          StorageManager.addError({
+            id: errorItemId,
+            mode: 'mode5',
+            question: `[${ex.essay_type}] Mejora: "${ex.basic_sentence}" (Conectores: ${ex.target_connectors.join(', ')})`,
+            userAnswer: val,
+            correctAnswer: ex.model_answers[0] || '',
+            explanation: ex.explanation,
+            rawExercise: ex
+          });
+        }
       }
 
       this.state.sessionResults.push({ isCorrect: result.isValid });
@@ -2088,15 +2182,17 @@ const App = {
         category: mode5BuilderCategory
       });
       StorageManager.recordResult('mode5', false);
-      StorageManager.addError({
-        id: errorItemId,
-        mode: 'mode5',
-        question: `[${ex.essay_type} - ${ex.paragraph_role}] Ordena las 4 frases del párrafo`,
-        userAnswer: `${exactMatches}/${correctOrder.length} posiciones correctas`,
-        correctAnswer: orderedParagraph,
-        explanation: ex.explanation,
-        rawExercise: ex
-      });
+      if (!isAi) {
+        StorageManager.addError({
+          id: errorItemId,
+          mode: 'mode5',
+          question: `[${ex.essay_type} - ${ex.paragraph_role}] Ordena las 4 frases del párrafo`,
+          userAnswer: `${exactMatches}/${correctOrder.length} posiciones correctas`,
+          correctAnswer: orderedParagraph,
+          explanation: ex.explanation,
+          rawExercise: ex
+        });
+      }
     }
 
     this.state.sessionResults.push({ isCorrect: isAllCorrect });
@@ -2118,7 +2214,7 @@ const App = {
   // ==========================================
   // PANEL DE FEEDBACK DUOLINGO STYLE (TEXTO EXPLICATIVO INFERIOR)
   // ==========================================
-  showFeedback({ type, title, message, rule, expectedText, geminiPrompt = null, category = null }) {
+  showFeedback({ type, title, message, rule, expectedText, geminiPrompt = null, category = null, explainContext = null }) {
     const sheet = document.getElementById('feedback-sheet');
     const titleEl = document.getElementById('feedback-title');
     const msgEl = document.getElementById('feedback-message');
@@ -2128,6 +2224,9 @@ const App = {
     const categoryBadge = document.getElementById('feedback-category-badge');
     const expectedEl = document.getElementById('feedback-expected');
     const iconContainer = document.getElementById('feedback-icon-container');
+    const geminiExplainActions = document.getElementById('feedback-gemini-explain-actions');
+    const geminiExplainBtn = document.getElementById('btn-explain-with-gemini');
+    const geminiExplainResponse = document.getElementById('gemini-explain-response');
     const geminiActions = document.getElementById('feedback-gemini-actions');
     const geminiStatus = document.getElementById('gemini-send-status');
     const geminiApiResponse = document.getElementById('gemini-api-response');
@@ -2197,6 +2296,22 @@ const App = {
       ruleContainer.classList.add('hidden');
     }
 
+    this.state.lastExplainContext = explainContext || null;
+    if (geminiExplainBtn) {
+      geminiExplainBtn.disabled = false;
+      const span = geminiExplainBtn.querySelector('span');
+      if (span) span.textContent = '✨ Explícame con Gemini';
+    }
+    if (geminiExplainResponse) {
+      geminiExplainResponse.classList.add('hidden');
+      geminiExplainResponse.classList.remove('gemini-explain-error');
+      geminiExplainResponse.textContent = '';
+    }
+    if (geminiExplainActions) {
+      const canShowExplain = Boolean(explainContext && !geminiPrompt && StorageManager.getGeminiApiKey());
+      geminiExplainActions.classList.toggle('hidden', !canShowExplain);
+    }
+
     this.state.lastGeminiPrompt = geminiPrompt || '';
     if (geminiStatus) {
       geminiStatus.className = 'hidden p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
@@ -2227,6 +2342,7 @@ const App = {
 
   resetFeedbackSheet() {
     this.state.lastGeminiPrompt = '';
+    this.state.lastExplainContext = null;
     const sheet = document.getElementById('feedback-sheet');
     if (sheet) {
       sheet.classList.add('hidden');
@@ -2235,6 +2351,13 @@ const App = {
     document.getElementById('feedback-category-row')?.classList.add('hidden');
     const categoryBadge = document.getElementById('feedback-category-badge');
     if (categoryBadge) categoryBadge.textContent = '';
+    document.getElementById('feedback-gemini-explain-actions')?.classList.add('hidden');
+    const explainRespEl = document.getElementById('gemini-explain-response');
+    if (explainRespEl) {
+      explainRespEl.classList.add('hidden');
+      explainRespEl.classList.remove('gemini-explain-error');
+      explainRespEl.textContent = '';
+    }
     document.getElementById('feedback-gemini-actions')?.classList.add('hidden');
     document.getElementById('gemini-send-status')?.classList.add('hidden');
     const apiResponseEl = document.getElementById('gemini-api-response');
@@ -2510,6 +2633,404 @@ const App = {
     }
   },
 
+  // ==========================================
+  // GEMINI EN TODOS LOS MODOS: GENERAR EJERCICIOS (1-5) Y EXPLICAR (1-4)
+  // ==========================================
+  getModeOfficialCategories(modeKey) {
+    const bankList = window.EXAM_BANK?.[modeKey] || [];
+    const seen = new Set();
+    const cats = [];
+    bankList.forEach(item => {
+      const c = String(item.category || item.essay_type || '').trim();
+      if (c && !seen.has(c)) {
+        seen.add(c);
+        cats.push(c);
+      }
+    });
+    if (cats.length > 0) return cats;
+    if (modeKey === 'mode3') {
+      return ['Travel Vocabulary', 'Conditionals & Wishes', 'Narrative Past Tenses & Phrasal Verbs'];
+    }
+    if (modeKey === 'mode5') {
+      return ['For and Against', 'Opinion Essay'];
+    }
+    return ['Grammar & Vocabulary'];
+  },
+
+  buildGenerateExercisePrompt(modeKey, targetCategory, isRetry = false) {
+    const allCats = this.getModeOfficialCategories(modeKey);
+    const retryNote = isRetry
+      ? 'IMPORTANTE: La respuesta anterior no cumplió el formato JSON estricto. Devuelve ÚNICAMENTE un objeto JSON válido, sin bloques ``` ni texto antes o después, respetando exactamente todas las claves obligatorias.\n\n'
+      : '';
+
+    const baseHeader = `${retryNote}Eres un profesor oficial de inglés de Bachillerato / Selectividad (PAU) nivel B2-C1.
+Genera UN SOLO ejercicio original y diferente a los ejemplos típicos, en JSON PURO (sin markdown, sin comillas triples \`\`\`, sin texto fuera del objeto JSON).
+Categoría objetivo del temario oficial: "${targetCategory}" (categorías válidas de este modo: ${allCats.join(', ')}).`;
+
+    if (modeKey === 'mode1') {
+      return `${baseHeader}
+
+Devuelve EXACTAMENTE este formato JSON para Modo 1 (frase con 1 o 2 huecos y pista en inglés entre paréntesis tras cada hueco):
+{
+  "id": 9001,
+  "sentence": "Frase en inglés con {{gap1}} (VERBO_EN_INGLES) y opcionalmente {{gap2}} (VERBO_EN_INGLES).",
+  "answer": "respuesta1 / respuesta2",
+  "alternatives": [],
+  "gapAlternatives": [[], []],
+  "category": "${targetCategory}"
+}
+Reglas estrictas:
+- Usa {{gap1}} (si hay 1 hueco) o {{gap1}} y {{gap2}} (si hay 2 huecos). Tras cada hueco pon la pista en inglés entre paréntesis, p. ej. (GO), (NOT/BE) o (PREPOSITION).
+- Si hay 1 hueco, "answer" es una sola respuesta (sin " / ") y "gapAlternatives" tiene 1 array [[]]. Si hay 2 huecos, "answer" separa las dos respuestas con " / " y "gapAlternatives" tiene 2 arrays [[...], [...]].
+- No dupliques preposiciones ni partículas (como "to") fuera del hueco si ya forman parte de la respuesta.`;
+    }
+
+    if (modeKey === 'mode2') {
+      return `${baseHeader}
+
+Devuelve EXACTAMENTE este formato JSON para Modo 2 (Rephrasing / Key Word Transformation):
+{
+  "id": 9001,
+  "original": "Frase original completa en inglés.",
+  "key_word": "PALABRA_CLAVE",
+  "transformed": "Frase transformada correcta que incluye la palabra clave con el mismo significado.",
+  "alternatives": [],
+  "category": "${targetCategory}"
+}
+Reglas estrictas:
+- "transformed" debe contener exactamente el mismo significado que "original" e incluir la palabra o expresión de "key_word".`;
+    }
+
+    if (modeKey === 'mode3') {
+      return `${baseHeader}
+
+Devuelve EXACTAMENTE este formato JSON para Modo 3 (Cloze Test — relato completo de 100-140 palabras con entre 7 y 10 huecos):
+{
+  "id": 9001,
+  "title": "Título breve en inglés",
+  "text": "Relato coherente en inglés con {{gap1}}, {{gap2}}, ..., {{gap8}}.",
+  "blanks": [
+    { "index": 1, "answer": "abroad", "hint": "OVERSEAS" }
+  ],
+  "category": "${targetCategory}",
+  "generalRule": "Breve explicación en español de la gramática o vocabulario trabajado en el relato."
+}
+Reglas estrictas:
+- Incluye entre 7 y 10 huecos numerados consecutivamente desde {{gap1}} hasta {{gapN}} dentro de "text".
+- El array "blanks" debe tener exactamente N objetos (index 1..N) coincidiendo uno a uno con los {{gap1}}..{{gapN}} del texto.
+- Cada "hint" debe estar siempre en INGLÉS (verbo base en mayúsculas o pista léxica breve).`;
+    }
+
+    if (modeKey === 'mode4') {
+      return `${baseHeader}
+
+Devuelve EXACTAMENTE este formato JSON para Modo 4 (Test Teórico y Trampas de examen, 4 opciones):
+{
+  "id": 9001,
+  "question": "Pregunta o frase en inglés con _______________?",
+  "options": ["opción correcta", "distractor 1", "distractor 2", "distractor 3"],
+  "correct_answer": "opción correcta",
+  "category": "${targetCategory}",
+  "explanation": "Explicación breve en español de por qué esa opción es la correcta."
+}
+Reglas estrictas:
+- "options" debe tener exactamente 4 cadenas distintas y no vacías.
+- "correct_answer" debe coincidir EXACTAMENTE con uno de los 4 elementos de "options".`;
+    }
+
+    const essayType = targetCategory === 'For and Against' ? 'For and Against' : 'Opinion Essay';
+    return `${baseHeader}
+
+Devuelve EXACTAMENTE este formato JSON para Modo 5 (Writing Lab — solo tipo "upgrading"):
+{
+  "id": 9001,
+  "type": "upgrading",
+  "essay_type": "${essayType}",
+  "basic_sentence": "Frase básica nivel B1 en inglés sobre un tema actual de examen (tecnología, educación, salud, medio ambiente, vivienda, sociedad).",
+  "target_connectors": ["Although", "drawbacks", "indispensable"],
+  "model_answers": ["Versión formal mejorada B2/C1 sin contracciones 1.", "Versión formal mejorada B2/C1 sin contracciones 2."],
+  "category": "${essayType}",
+  "explanation": "Explicación breve en español de la mejora léxica y gramatical."
+}
+Reglas estrictas:
+- "type" debe ser exactamente "upgrading".
+- "target_connectors" debe incluir 3 conectores o términos formales B2/C1 en inglés.
+- "model_answers" debe incluir 2 versiones formales completas en inglés sin contracciones informales.`;
+  },
+
+  parseAndValidateGeneratedExercise(modeKey, rawText) {
+    let text = String(rawText || '').trim();
+    if (!text) return null;
+
+    // Retirar posibles marcas ```json ... ```
+    text = text.replace(/^```(?:json)?\s*/i, '').replace(/\s*```$/i, '').trim();
+
+    let parsed = null;
+    try {
+      parsed = JSON.parse(text);
+    } catch (e) {
+      const firstBrace = text.indexOf('{');
+      const lastBrace = text.lastIndexOf('}');
+      if (firstBrace !== -1 && lastBrace > firstBrace) {
+        try {
+          parsed = JSON.parse(text.slice(firstBrace, lastBrace + 1));
+        } catch (e2) {
+          return null;
+        }
+      } else {
+        return null;
+      }
+    }
+
+    if (!parsed || typeof parsed !== 'object' || Array.isArray(parsed)) {
+      return null;
+    }
+
+    const nonEmptyStr = (v) => typeof v === 'string' && v.trim().length > 0;
+
+    if (modeKey === 'mode1') {
+      if (!nonEmptyStr(parsed.sentence) || !nonEmptyStr(parsed.answer) || !nonEmptyStr(parsed.category)) {
+        return null;
+      }
+      const gapMatches = Array.from(parsed.sentence.matchAll(/\{\{gap(\d+)\}\}/gi));
+      if (gapMatches.length < 1 || gapMatches.length > 2) return null;
+      const ansParts = parsed.answer.split(' / ').map(s => s.trim()).filter(Boolean);
+      if (gapMatches.length === 2 && ansParts.length < 2) return null;
+      return {
+        id: `ai_${Date.now()}`,
+        sentence: parsed.sentence.trim(),
+        answer: parsed.answer.trim(),
+        alternatives: Array.isArray(parsed.alternatives) ? parsed.alternatives.filter(nonEmptyStr) : [],
+        gapAlternatives: Array.isArray(parsed.gapAlternatives) ? parsed.gapAlternatives : [],
+        category: parsed.category.trim(),
+        isAiGenerated: true
+      };
+    }
+
+    if (modeKey === 'mode2') {
+      const kw = nonEmptyStr(parsed.key_word) ? parsed.key_word.trim() : (nonEmptyStr(parsed.keyword) ? parsed.keyword.trim() : '');
+      const tr = nonEmptyStr(parsed.transformed) ? parsed.transformed.trim() : (nonEmptyStr(parsed.target) ? parsed.target.trim() : '');
+      if (!nonEmptyStr(parsed.original) || !kw || !tr || !nonEmptyStr(parsed.category)) {
+        return null;
+      }
+      return {
+        id: `ai_${Date.now()}`,
+        original: parsed.original.trim(),
+        key_word: kw,
+        transformed: tr,
+        alternatives: Array.isArray(parsed.alternatives) ? parsed.alternatives.filter(nonEmptyStr) : [],
+        category: parsed.category.trim(),
+        isAiGenerated: true
+      };
+    }
+
+    if (modeKey === 'mode3') {
+      if (!nonEmptyStr(parsed.title) || !nonEmptyStr(parsed.text) || !Array.isArray(parsed.blanks)) {
+        return null;
+      }
+      if (parsed.blanks.length < 6 || parsed.blanks.length > 12) return null;
+      const gapTokens = Array.from(parsed.text.matchAll(/\{\{gap(\d+)\}\}/gi));
+      if (gapTokens.length !== parsed.blanks.length) return null;
+      const validBlanks = [];
+      for (let i = 0; i < parsed.blanks.length; i++) {
+        const b = parsed.blanks[i];
+        const expectedIdx = i + 1;
+        if (!b || !nonEmptyStr(b.answer) || !nonEmptyStr(b.hint)) return null;
+        if (!new RegExp(`\\{\\{gap${expectedIdx}\\}\\}`, 'i').test(parsed.text)) return null;
+        validBlanks.push({
+          index: expectedIdx,
+          answer: b.answer.trim(),
+          hint: b.hint.trim(),
+          alternatives: Array.isArray(b.alternatives) ? b.alternatives.filter(nonEmptyStr) : []
+        });
+      }
+      return {
+        id: `ai_${Date.now()}`,
+        title: parsed.title.trim(),
+        text: parsed.text.trim(),
+        blanks: validBlanks,
+        category: nonEmptyStr(parsed.category) ? parsed.category.trim() : 'Cloze Test (IA)',
+        generalRule: nonEmptyStr(parsed.generalRule) ? parsed.generalRule.trim() : 'Relato extra generado con Gemini sobre el temario oficial.',
+        isAiGenerated: true
+      };
+    }
+
+    if (modeKey === 'mode4') {
+      if (!nonEmptyStr(parsed.question) || !Array.isArray(parsed.options) || parsed.options.length !== 4 || !nonEmptyStr(parsed.correct_answer) || !nonEmptyStr(parsed.category)) {
+        return null;
+      }
+      const cleanOpts = parsed.options.map(o => (typeof o === 'string' ? o.trim() : '')).filter(Boolean);
+      if (cleanOpts.length !== 4) return null;
+      const cleanCorrect = parsed.correct_answer.trim();
+      const matchedOpt = cleanOpts.find(o => o === cleanCorrect) || cleanOpts.find(o => o.toLowerCase() === cleanCorrect.toLowerCase());
+      if (!matchedOpt) return null;
+      return {
+        id: `ai_${Date.now()}`,
+        question: parsed.question.trim(),
+        options: cleanOpts,
+        correct_answer: matchedOpt,
+        category: parsed.category.trim(),
+        explanation: nonEmptyStr(parsed.explanation) ? parsed.explanation.trim() : '',
+        isAiGenerated: true
+      };
+    }
+
+    if (modeKey === 'mode5') {
+      if (parsed.type && parsed.type !== 'upgrading') return null;
+      const essayType = nonEmptyStr(parsed.essay_type) ? parsed.essay_type.trim() : 'Opinion Essay';
+      const connectors = Array.isArray(parsed.target_connectors) ? parsed.target_connectors.map(s => (typeof s === 'string' ? s.trim() : '')).filter(Boolean) : [];
+      const models = Array.isArray(parsed.model_answers) ? parsed.model_answers.map(s => (typeof s === 'string' ? s.trim() : '')).filter(Boolean) : [];
+      if (!nonEmptyStr(parsed.basic_sentence) || connectors.length === 0 || models.length === 0) {
+        return null;
+      }
+      return {
+        id: `ai_${Date.now()}`,
+        type: 'upgrading',
+        essay_type: essayType,
+        basic_sentence: parsed.basic_sentence.trim(),
+        target_connectors: connectors,
+        model_answers: models,
+        category: nonEmptyStr(parsed.category) ? parsed.category.trim() : essayType,
+        explanation: nonEmptyStr(parsed.explanation) ? parsed.explanation.trim() : 'Eleva el registro usando conectores formales B2/C1 y evitando contracciones.',
+        isAiGenerated: true
+      };
+    }
+
+    return null;
+  },
+
+  async startAiGeneratedExercise(modeKey, triggerBtn = null) {
+    if (!StorageManager.getGeminiApiKey()) return;
+    if (this.state.isGeneratingAiExercise) return;
+
+    const allGenBtns = Array.from(document.querySelectorAll('.btn-gemini-generate'));
+    const btnSpan = triggerBtn?.querySelector('span');
+    this.state.isGeneratingAiExercise = true;
+
+    allGenBtns.forEach(b => { b.disabled = true; });
+    if (btnSpan) btnSpan.textContent = '⏳ Generando ejercicio…';
+
+    try {
+      const categories = this.getModeOfficialCategories(modeKey);
+      const targetCategory = categories[Math.floor(Math.random() * categories.length)];
+
+      const firstRes = await this.callGeminiApi(this.buildGenerateExercisePrompt(modeKey, targetCategory, false));
+      if (!firstRes.ok) {
+        const errMsg = this.getGeminiApiErrorMessage(firstRes.reason, firstRes.status);
+        this.showToast(`No se pudo generar el ejercicio: ${errMsg}`, 4500);
+        return;
+      }
+
+      let validExercise = this.parseAndValidateGeneratedExercise(modeKey, firstRes.text);
+
+      // Si la validación falla, reintentar UNA vez
+      if (!validExercise) {
+        const retryRes = await this.callGeminiApi(this.buildGenerateExercisePrompt(modeKey, targetCategory, true));
+        if (!retryRes.ok) {
+          const errMsg = this.getGeminiApiErrorMessage(retryRes.reason, retryRes.status);
+          this.showToast(`No se pudo generar el ejercicio: ${errMsg}`, 4500);
+          return;
+        }
+        validExercise = this.parseAndValidateGeneratedExercise(modeKey, retryRes.text);
+      }
+
+      if (!validExercise) {
+        this.showToast('Gemini no ha devuelto un ejercicio válido, prueba otra vez', 4500);
+        return;
+      }
+
+      const normalized = GeminiClient.normalizeExercise(modeKey, validExercise);
+      normalized.id = validExercise.id;
+      normalized.isAiGenerated = true;
+
+      this.state.currentMode = modeKey;
+      this.state.isAiGeneratedSession = true;
+      this.state.currentIndex = 0;
+      this.state.sessionResults = [];
+      this.state.selectedOption = null;
+      this.state.selectedOptionValue = null;
+      this.state.isChecking = false;
+      this.state.isChecked = false;
+      this.state.noHintMode = false;
+      this.state.currentFeedback = null;
+      this.state.mode3UserAnswers = {};
+      this.state.sessionExercises = [normalized];
+
+      this.showScreen('session');
+      this.renderCurrentExercise();
+      this.showToast('✨ Ejercicio extra generado con Gemini (efímero)', 3500);
+    } finally {
+      this.state.isGeneratingAiExercise = false;
+      allGenBtns.forEach(b => { b.disabled = false; });
+      if (btnSpan) btnSpan.textContent = '✨ Ejercicio nuevo con Gemini';
+    }
+  },
+
+  buildExplainWithGeminiPrompt(ctx) {
+    const modeNames = {
+      mode1: 'Modo 1 (Tiempos Verbales / Huecos)',
+      mode2: 'Modo 2 (Rephrasing / Key Word Transformation)',
+      mode3: 'Modo 3 (Cloze Test)',
+      mode4: 'Modo 4 (Test Teórico)'
+    };
+
+    return [
+      'Actúa como una profesora de inglés amable, clara y cercana para un alumno de Bachillerato / PAU (B2-C1).',
+      `Modo: ${modeNames[ctx.mode] || ctx.mode}`,
+      `Categoría: ${ctx.category || 'Gramática'}`,
+      `Ejercicio: ${ctx.exerciseText}`,
+      `Respuesta del alumno: ${ctx.userAnswer}`,
+      `Respuesta correcta oficial: ${ctx.correctAnswer}`,
+      `Veredicto del validador de examen: ${ctx.verdict}`,
+      `Regla del ejercicio: ${ctx.rule || ''}`,
+      '',
+      'Responde en español en MÁXIMO ~120 palabras, respetando el veredicto del examen:',
+      '1) Explica brevemente por qué la respuesta correcta es la adecuada.',
+      '2) Señala exactamente qué falló en la respuesta del alumno (si falló o fue parcial) o qué hizo bien (si acertó).',
+      '3) Añade un mini-ejemplo extra muy breve para fijar la regla.'
+    ].join('\n');
+  },
+
+  async handleExplainWithGemini() {
+    const ctx = this.state.lastExplainContext;
+    if (!ctx || this.state.isExplainingWithGemini) return;
+    if (!StorageManager.getGeminiApiKey()) return;
+
+    const btn = document.getElementById('btn-explain-with-gemini');
+    const respEl = document.getElementById('gemini-explain-response');
+    const btnSpan = btn?.querySelector('span');
+
+    this.state.isExplainingWithGemini = true;
+    if (btn) btn.disabled = true;
+    if (btnSpan) btnSpan.textContent = '⏳ Consultando a Gemini…';
+    if (respEl) {
+      respEl.classList.remove('hidden', 'gemini-explain-error');
+      respEl.textContent = 'Consultando a Gemini…';
+    }
+
+    try {
+      const prompt = this.buildExplainWithGeminiPrompt(ctx);
+      const res = await this.callGeminiApi(prompt);
+      if (res.ok) {
+        if (respEl) {
+          respEl.classList.remove('hidden', 'gemini-explain-error');
+          respEl.textContent = res.text;
+        }
+      } else {
+        const errMsg = this.getGeminiApiErrorMessage(res.reason, res.status);
+        if (respEl) {
+          respEl.classList.remove('hidden');
+          respEl.classList.add('gemini-explain-error');
+          respEl.textContent = `No se pudo obtener la explicación de Gemini: ${errMsg} La corrección offline anterior sigue siendo válida.`;
+        }
+      }
+    } finally {
+      this.state.isExplainingWithGemini = false;
+      if (btn) btn.disabled = false;
+      if (btnSpan) btnSpan.textContent = '✨ Explícame con Gemini';
+    }
+  },
+
   advanceToNext() {
     this.state.currentIndex += 1;
     if (this.state.currentIndex < this.state.sessionExercises.length) {
@@ -2713,12 +3234,14 @@ const App = {
 
     StorageManager.setGeminiApiKey(rawVal);
     this.syncGeminiKeySettingsUI('Clave guardada en este dispositivo ✓', 'ok');
+    this.syncGeminiFeatureButtons();
     this.showToast('Clave de Gemini guardada solo en este dispositivo ✓');
   },
 
   handleClearGeminiKey() {
     StorageManager.clearGeminiApiKey();
     this.syncGeminiKeySettingsUI('Clave borrada de este dispositivo.', 'neutral');
+    this.syncGeminiFeatureButtons();
     this.showToast('Clave de Gemini borrada de este dispositivo.');
   },
 
@@ -2835,6 +3358,20 @@ const App = {
     document.getElementById('card-mode-4')?.addEventListener('click', () => this.startSession('mode4'));
     document.getElementById('card-mode-5')?.addEventListener('click', () => this.startSession('mode5'));
     document.getElementById('card-mode-review')?.addEventListener('click', () => this.startSession('review'));
+
+    // Botones "Ejercicio nuevo con Gemini" en cada tarjeta de modo (Modos 1 a 5)
+    document.querySelectorAll('.btn-gemini-generate').forEach(btn => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        const modeKey = btn.getAttribute('data-generate-mode');
+        if (modeKey) {
+          this.startAiGeneratedExercise(modeKey, btn);
+        }
+      });
+    });
+
+    // Explicar respuesta con Gemini (Modos 1 a 4)
+    document.getElementById('btn-explain-with-gemini')?.addEventListener('click', () => this.handleExplainWithGemini());
 
     // Botón directo a ver Banco de Errores
     document.getElementById('btn-open-error-bank')?.addEventListener('click', () => this.showErrorBankScreen());

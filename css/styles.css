@@ -1346,9 +1346,67 @@ body.dark-mode .gemini-key-status-error {
 }
 
 .gemini-key-action-secondary:disabled,
-#btn-send-to-gemini:disabled {
+#btn-send-to-gemini:disabled,
+#btn-explain-with-gemini:disabled,
+.btn-gemini-generate:disabled {
   opacity: 0.65;
   cursor: wait;
+}
+
+/* Botones secundarios de Gemini (generar ejercicio en Modos 1-5 y explicar en Modos 1-4) */
+.btn-gemini-generate {
+  background-color: #eff6ff;
+  border-color: #bfdbfe;
+  color: #1d4ed8;
+}
+
+.btn-gemini-generate:hover:not(:disabled) {
+  background-color: #dbeafe;
+  border-color: #60a5fa;
+}
+
+.btn-gemini-generate:active:not(:disabled) {
+  transform: scale(0.98);
+}
+
+body.dark-mode .btn-gemini-generate {
+  background-color: rgba(30, 58, 138, 0.38);
+  border-color: #2563eb;
+  color: #93c5fd;
+}
+
+body.dark-mode .btn-gemini-generate:hover:not(:disabled) {
+  background-color: rgba(37, 99, 235, 0.48);
+  border-color: #60a5fa;
+  color: #dbeafe;
+}
+
+.btn-gemini-explain {
+  background: linear-gradient(135deg, #0284c7 0%, #4f46e5 100%);
+  border-bottom: 4px solid #3730a3;
+  color: #ffffff;
+}
+
+.btn-gemini-explain:hover:not(:disabled) {
+  filter: brightness(1.08);
+}
+
+body.dark-mode .btn-gemini-explain {
+  background: linear-gradient(135deg, #0ea5e9 0%, #6366f1 100%);
+  border-bottom-color: #3730a3;
+  color: #ffffff;
+}
+
+.gemini-explain-error {
+  background-color: #fffbeb !important;
+  border-color: #fcd34d !important;
+  color: #92400e !important;
+}
+
+body.dark-mode .gemini-explain-error {
+  background-color: rgba(120, 53, 15, 0.45) !important;
+  border-color: #f59e0b !important;
+  color: #fef3c7 !important;
 }
 
 /* Sombras, brillos y estado Rephrasing en Modo Oscuro */
