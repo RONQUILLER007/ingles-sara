@@ -121,16 +121,16 @@ En los exámenes de las fuentes, el formato exigido es **Key Word Transformation
 * When + Past Simple (meet)? -> How long + Present Perfect (know)?
 * NEVER + Present Simple / Present Perfect
 * **SO vs. SUCH**:
-  - `Subject + verb + SO + adjective/adverb + that...` <-> `It + verb + SUCH + (a/an) + adjective + noun + that...`
+  - \`Subject + verb + SO + adjective/adverb + that...\` <-> \`It + verb + SUCH + (a/an) + adjective + noun + that...\`
   - Nota: Con sustantivos contables singulares se usa *a/an* (*"such a boring film"*, *"such an interesting book"*); con sustantivos incontables o plurales NO se pone *a/an* (*"such bad weather"*).
 * **TOO vs. ENOUGH**:
-  - `Subject + verb + TOO + adjective (+ for someone) + to + infinitive` <-> `Subject + negative verb + (opposite adjective) + ENOUGH (+ for someone) + to + infinitive`
+  - \`Subject + verb + TOO + adjective (+ for someone) + to + infinitive\` <-> \`Subject + negative verb + (opposite adjective) + ENOUGH (+ for someone) + to + infinitive\`
   - Ejemplos: *too heavy -> isn't light enough* | *too hot -> isn't cold enough* | *too young -> isn't old enough* | *isn't light enough -> is too heavy*.
 * **PREFER vs. WOULD RATHER**:
-  - `Subject + PREFER + V-ing + TO + V-ing` <-> `Subject + WOULD RATHER ('d rather) + infinitive (sin to) + THAN + infinitive (sin to)`
+  - \`Subject + PREFER + V-ing + TO + V-ing\` <-> \`Subject + WOULD RATHER ('d rather) + infinitive (sin to) + THAN + infinitive (sin to)\`
   - Ejemplos: *"I prefer reading to watching TV"* <-> *"I'd rather read than watch TV"*.
 * **ALTHOUGH / EVEN THOUGH vs. DESPITE / IN SPITE OF**:
-  - `Although / Even though + Subject + Verb` <-> `Despite / In spite of + V-ing (gerundio) / Noun phrase`
+  - \`Although / Even though + Subject + Verb\` <-> \`Despite / In spite of + V-ing (gerundio) / Noun phrase\`
   - Ejemplos: *"Although she hated traveling..."* -> *"In spite of hating traveling..."* | *"Even though the movie received negative reviews..."* -> *"Despite receiving negative reviews..."* | *"In spite of the heavy rain..."* -> *"Although it was raining heavily..."*.
 
 ### 30 Ejemplos Reales Extraídos Directamente de las Fuentes:
