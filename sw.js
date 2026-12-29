@@ -1,5 +1,5 @@
 // Service Worker para Aprendizaje de Inglés PWA - Optimizado para GitHub Pages y 100% Offline real
-const CACHE_NAME = 'aprendizaje-ingles-v30';
+const CACHE_NAME = 'aprendizaje-ingles-v31';
 
 // Lista de recursos locales con rutas relativas
 const ASSETS_TO_CACHE = [

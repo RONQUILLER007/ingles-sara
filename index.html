@@ -47,7 +47,7 @@
   </script>
 
   <!-- Custom Styles -->
-  <link rel="stylesheet" href="./css/styles.css?v=30">
+  <link rel="stylesheet" href="./css/styles.css?v=31">
 </head>
 <body class="bg-slate-100 text-slate-800 min-h-screen flex flex-col antialiased selection:bg-emerald-200">
 
@@ -282,6 +282,11 @@
           </div>
         </div>
 
+      </div>
+
+      <!-- Aviso de límite diario gratuito local (solo visible si hay clave guardada y se alcanzó el límite) -->
+      <div id="gemini-daily-limit-home-notice" class="hidden p-3.5 rounded-2xl bg-amber-50 border-2 border-amber-300 text-amber-900 text-xs sm:text-sm font-bold leading-relaxed">
+        Has alcanzado el límite diario gratuito de consultas con Gemini (150/150). Mañana vuelve a empezar desde cero; los 836 ejercicios sin conexión siguen disponibles con total normalidad.
       </div>
 
       <!-- BANCO DE ERRORES (MODO DE REPASO PERSONALIZADO) -->
@@ -554,7 +559,7 @@
           <span class="text-xs font-bold text-slate-500">Activo: <strong id="settings-active-user-name" class="text-emerald-600">—</strong></span>
         </div>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input type="text" id="setting-user-name-input" maxlength="40" autocomplete="given-name" placeholder="Ej. Sara, Carlos..." class="user-name-input flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors">
+          <input type="text" id="setting-user-name-input" maxlength="40" autocomplete="given-name" placeholder="Ej. Marta, Carlos..." class="user-name-input flex-1 px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors">
           <button type="button" id="btn-save-user-name" class="px-4 py-2.5 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs uppercase tracking-wider transition-colors cursor-pointer shrink-0">
             Guardar nombre
           </button>
@@ -607,7 +612,7 @@
           <label for="setting-gemini-key-input" class="block text-sm font-black text-slate-800">5. Gemini con tu clave (opcional)</label>
         </div>
         <p class="text-xs text-slate-500 font-medium leading-relaxed">
-          Si introduces tu clave gratuita de Google AI Studio, el botón «Corregir con Gemini» pedirá la corrección directamente a Gemini y mostrará la respuesta dentro de la app, sin copiar ni pegar. La clave se guarda SOLO en este dispositivo, nunca se sube a GitHub ni sale en las copias de seguridad. Sin clave, todo sigue como hasta ahora.
+          La clave se guarda solo en este dispositivo y no se comparte al compartir la app (ni sale en las copias de seguridad). Sin clave se usa la versión sin conexión completa con los 836 ejercicios. Con tu clave gratuita de Google AI Studio podrás generar ejercicios extra y pedir explicaciones o correcciones directamente dentro de la app.
         </p>
         <input type="password" id="setting-gemini-key-input" autocomplete="off" spellcheck="false" placeholder="Pega aquí tu clave de Gemini (empieza por AIza...)" class="gemini-key-input w-full px-3.5 py-2.5 rounded-xl border-2 border-slate-200 bg-slate-50 text-sm font-bold text-slate-800 focus:outline-none focus:border-blue-500 transition-colors">
         <div class="flex flex-wrap gap-2">
@@ -621,7 +626,8 @@
             Borrar clave
           </button>
         </div>
-        <p id="gemini-key-status" class="text-xs font-bold text-slate-500">Sin clave guardada (se usa el modo copiar y pegar).</p>
+        <p id="gemini-key-status" class="text-xs font-bold text-slate-500">Sin clave guardada (se usa la versión sin conexión completa).</p>
+        <p id="gemini-daily-usage-info" class="hidden text-xs font-bold text-slate-600"></p>
       </div>
 
       <!-- 6. Reiniciar Progreso -->
@@ -663,7 +669,7 @@
       <form id="welcome-name-form" class="space-y-4" novalidate>
         <div class="space-y-1.5">
           <label for="welcome-name-input" class="block text-xs font-black uppercase tracking-wider text-slate-500">Tu nombre</label>
-          <input type="text" id="welcome-name-input" maxlength="40" autocomplete="given-name" placeholder="Ej. Sara, Carlos..." class="user-name-input w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-base font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors" required>
+          <input type="text" id="welcome-name-input" maxlength="40" autocomplete="given-name" placeholder="Ej. Marta, Carlos..." class="user-name-input w-full px-4 py-3 rounded-2xl border-2 border-slate-200 bg-slate-50 text-base font-bold text-slate-800 focus:outline-none focus:border-emerald-500 transition-colors" required>
           <p id="welcome-name-error" class="text-xs font-bold text-rose-500 hidden">Por favor, introduce tu nombre para empezar.</p>
         </div>
         <button type="submit" id="btn-welcome-start" class="btn-duo btn-duo-green w-full py-3.5 rounded-2xl font-black text-sm uppercase tracking-wider">
@@ -729,12 +735,12 @@
   <div id="toast-notification" class="fixed bottom-6 right-6 z-50 bg-slate-900 text-white px-5 py-3 rounded-2xl font-bold text-sm shadow-2xl hidden"></div>
 
   <!-- SCRIPTS DE LA APLICACIÓN -->
-  <script src="./js/contexto.js?v=30"></script>
-  <script src="./js/exam-bank.js?v=30"></script>
-  <script src="./js/storage.js?v=30"></script>
-  <script src="./js/audio.js?v=30"></script>
-  <script src="./js/gemini.js?v=30"></script>
-  <script src="./js/app.js?v=30"></script>
+  <script src="./js/contexto.js?v=31"></script>
+  <script src="./js/exam-bank.js?v=31"></script>
+  <script src="./js/storage.js?v=31"></script>
+  <script src="./js/audio.js?v=31"></script>
+  <script src="./js/gemini.js?v=31"></script>
+  <script src="./js/app.js?v=31"></script>
 
 </body>
 </html>

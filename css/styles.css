@@ -1409,6 +1409,16 @@ body.dark-mode .gemini-explain-error {
   color: #fef3c7 !important;
 }
 
+body.dark-mode #gemini-daily-limit-home-notice {
+  background-color: rgba(120, 53, 15, 0.42) !important;
+  border-color: #f59e0b !important;
+  color: #fef3c7 !important;
+}
+
+body.dark-mode #gemini-daily-usage-info {
+  color: #cbd5e1;
+}
+
 /* Sombras, brillos y estado Rephrasing en Modo Oscuro */
 body.dark-mode #rephrasing-input.correct {
   background-color: rgba(20, 83, 45, 0.45) !important;

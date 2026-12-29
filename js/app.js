@@ -39,11 +39,12 @@ const App = {
     lastGeminiPrompt: '',
     activeWritingDraftKey: null,
     writingDraftSaveTimer: null,
-    // Generación y explicación con Gemini (v30)
+    // Generación y explicación con Gemini (v30) y frenos anti-bloqueo (v31)
     isAiGeneratedSession: false,
     isGeneratingAiExercise: false,
     lastExplainContext: null,
     isExplainingWithGemini: false,
+    isGeminiApiBusy: false,
     // Estado de envío y cola offline de consultas
     isSendingConsulta: false,
     isFlushingConsultas: false
@@ -688,12 +689,80 @@ const App = {
 
   syncGeminiFeatureButtons() {
     const hasKey = Boolean(StorageManager.getGeminiApiKey());
+    const usage = hasKey ? StorageManager.getGeminiApiUsage() : null;
+    const limitReached = Boolean(hasKey && usage && usage.count >= usage.limit);
+    const isBusy = Boolean(this.state.isGeminiApiBusy || this.state.isGeneratingAiExercise || this.state.isExplainingWithGemini);
+    const lockApiButtons = isBusy || limitReached;
+
+    const limitTooltip = limitReached
+      ? 'Límite diario gratuito alcanzado (150/150). Mañana vuelve a empezar desde cero; los 836 ejercicios sin conexión siguen disponibles.'
+      : 'Práctica extra efímera generada con Gemini (no se guarda en el banco ni en el Banco de Errores)';
+
     document.querySelectorAll('.btn-gemini-generate').forEach(btn => {
       btn.classList.toggle('hidden', !hasKey);
+      btn.disabled = !hasKey || lockApiButtons;
+      btn.setAttribute('title', limitTooltip);
     });
+
+    const homeLimitNotice = document.getElementById('gemini-daily-limit-home-notice');
+    if (homeLimitNotice) {
+      homeLimitNotice.classList.toggle('hidden', !(hasKey && limitReached));
+    }
+
     const explainActions = document.getElementById('feedback-gemini-explain-actions');
+    const explainBtn = document.getElementById('btn-explain-with-gemini');
     if (explainActions) {
-      explainActions.classList.toggle('hidden', !(hasKey && this.state.lastExplainContext));
+      explainActions.classList.toggle('hidden', !(hasKey && this.state.lastExplainContext && !this.state.lastGeminiPrompt));
+    }
+    if (explainBtn) {
+      explainBtn.disabled = !hasKey || lockApiButtons;
+      if (limitReached) {
+        explainBtn.setAttribute('title', 'Límite diario gratuito alcanzado (150/150). Vuelve mañana.');
+      } else {
+        explainBtn.removeAttribute('title');
+      }
+    }
+
+    const sendBtn = document.getElementById('btn-send-to-gemini');
+    if (sendBtn && this.state.lastGeminiPrompt) {
+      if (hasKey && lockApiButtons) {
+        sendBtn.disabled = true;
+        if (limitReached) {
+          sendBtn.setAttribute('title', 'Límite diario gratuito alcanzado (150/150). Mañana vuelve a empezar desde cero.');
+        }
+      } else {
+        sendBtn.disabled = false;
+        sendBtn.removeAttribute('title');
+      }
+    }
+
+    const testBtn = document.getElementById('btn-test-gemini-key');
+    if (testBtn) {
+      testBtn.disabled = !hasKey || lockApiButtons;
+    }
+
+    this.syncGeminiDailyUsageUI();
+  },
+
+  syncGeminiDailyUsageUI() {
+    const usageEl = document.getElementById('gemini-daily-usage-info');
+    if (!usageEl) return;
+
+    const hasKey = Boolean(StorageManager.getGeminiApiKey());
+    if (!hasKey) {
+      usageEl.classList.add('hidden');
+      usageEl.textContent = '';
+      usageEl.className = 'hidden text-xs font-bold text-slate-600';
+      return;
+    }
+
+    const usage = StorageManager.getGeminiApiUsage();
+    usageEl.classList.remove('hidden', 'gemini-key-status-warn');
+    if (usage.count >= usage.limit) {
+      usageEl.classList.add('gemini-key-status-warn');
+      usageEl.textContent = `Consultas de hoy: ${usage.count} / ${usage.limit} — Has alcanzado el límite diario gratuito. Mañana vuelve a empezar desde cero; los 836 ejercicios sin conexión siguen disponibles.`;
+    } else {
+      usageEl.textContent = `Consultas de hoy: ${usage.count} / ${usage.limit}`;
     }
   },
 
@@ -2335,6 +2404,16 @@ const App = {
       else geminiActions.classList.add('hidden');
     }
 
+    this.syncGeminiFeatureButtons();
+
+    if (geminiPrompt && StorageManager.getGeminiApiKey() && StorageManager.hasReachedGeminiDailyLimit() && geminiStatus) {
+      geminiStatus.className = 'gemini-status-warn p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+      geminiStatus.textContent = this.getGeminiApiErrorMessage('daily-limit');
+      if (geminiSecondary) geminiSecondary.classList.remove('hidden');
+      if (geminiDirectBtn) geminiDirectBtn.classList.remove('hidden');
+      if (geminiManualDetails) geminiManualDetails.classList.remove('hidden');
+    }
+
     setTimeout(() => {
       sheet.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
     }, 60);
@@ -2417,6 +2496,15 @@ const App = {
     if (!apiKey) {
       return { ok: false, reason: 'no-key' };
     }
+    // Freno A: bloqueo global (nunca dos llamadas en curso a la vez)
+    if (this.state.isGeminiApiBusy) {
+      return { ok: false, reason: 'busy' };
+    }
+    // Freno B: límite diario local blando (150 llamadas/día, reinicio automático al cambiar de día)
+    if (StorageManager.hasReachedGeminiDailyLimit()) {
+      this.syncGeminiFeatureButtons();
+      return { ok: false, reason: 'daily-limit' };
+    }
     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
       return { ok: false, reason: 'network' };
     }
@@ -2424,6 +2512,10 @@ const App = {
     const endpoint = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-2.5-flash:generateContent';
     const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
     const timeoutId = controller ? setTimeout(() => controller.abort(), 60000) : null;
+
+    this.state.isGeminiApiBusy = true;
+    StorageManager.incrementGeminiApiUsage();
+    this.syncGeminiFeatureButtons();
 
     try {
       const response = await fetch(endpoint, {
@@ -2485,13 +2577,17 @@ const App = {
       return { ok: false, reason: 'network' };
     } finally {
       if (timeoutId !== null) clearTimeout(timeoutId);
+      this.state.isGeminiApiBusy = false;
+      this.syncGeminiFeatureButtons();
     }
   },
 
   getGeminiApiErrorMessage(reason, status = null) {
     if (reason === 'no-key') return 'No hay clave guardada.';
+    if (reason === 'busy') return 'Ya hay una consulta a Gemini en curso. Espera un momento.';
+    if (reason === 'daily-limit') return 'Has alcanzado el límite diario gratuito (150 consultas). Mañana vuelve a empezar desde cero; los 836 ejercicios sin conexión siguen disponibles.';
     if (reason === 'invalid-key') return 'La clave no es válida; revisa Ajustes.';
-    if (reason === 'quota') return 'Cuota agotada (429). Inténtalo más tarde.';
+    if (reason === 'quota') return 'Se ha alcanzado el límite diario de la versión gratuita de Gemini. No cuesta dinero, se recupera al día siguiente y la app sin conexión sigue funcionando con los 836 ejercicios.';
     if (reason === 'network') return 'Sin conexión con la API de Gemini.';
     if (reason === 'timeout') return 'La API de Gemini tardó demasiado en responder.';
     if (reason === 'empty-response') return 'Gemini devolvió una respuesta vacía.';
@@ -2525,6 +2621,23 @@ const App = {
     const hasKey = Boolean(StorageManager.getGeminiApiKey());
 
     if (hasKey) {
+      if (this.state.isGeminiApiBusy) {
+        this.showToast('Ya hay una consulta a Gemini en curso. Espera un momento.');
+        return;
+      }
+      if (StorageManager.hasReachedGeminiDailyLimit()) {
+        const limitMsg = this.getGeminiApiErrorMessage('daily-limit');
+        if (statusEl) {
+          statusEl.className = 'gemini-status-warn p-3.5 rounded-2xl text-xs sm:text-sm font-bold leading-relaxed';
+          statusEl.textContent = limitMsg;
+        }
+        if (secondaryEl) secondaryEl.classList.remove('hidden');
+        if (directOpenBtn) directOpenBtn.classList.remove('hidden');
+        if (manualDetails) manualDetails.classList.remove('hidden');
+        this.syncGeminiFeatureButtons();
+        this.showToast(limitMsg, 5000);
+        return;
+      }
       if (sendBtn) {
         sendBtn.disabled = true;
         const btnSpan = sendBtn.querySelector('span');
@@ -2546,10 +2659,10 @@ const App = {
         apiResult = await this.callGeminiApi(promptText);
       } finally {
         if (sendBtn) {
-          sendBtn.disabled = false;
           const btnSpan = sendBtn.querySelector('span');
           if (btnSpan) btnSpan.textContent = '✨ Corregir con Gemini';
         }
+        this.syncGeminiFeatureButtons();
       }
 
       if (apiResult && apiResult.ok) {
@@ -2901,13 +3014,16 @@ Reglas estrictas:
 
   async startAiGeneratedExercise(modeKey, triggerBtn = null) {
     if (!StorageManager.getGeminiApiKey()) return;
-    if (this.state.isGeneratingAiExercise) return;
+    if (this.state.isGeneratingAiExercise || this.state.isGeminiApiBusy) return;
+    if (StorageManager.hasReachedGeminiDailyLimit()) {
+      this.syncGeminiFeatureButtons();
+      this.showToast(this.getGeminiApiErrorMessage('daily-limit'), 5000);
+      return;
+    }
 
-    const allGenBtns = Array.from(document.querySelectorAll('.btn-gemini-generate'));
     const btnSpan = triggerBtn?.querySelector('span');
     this.state.isGeneratingAiExercise = true;
-
-    allGenBtns.forEach(b => { b.disabled = true; });
+    this.syncGeminiFeatureButtons();
     if (btnSpan) btnSpan.textContent = '⏳ Generando ejercicio…';
 
     try {
@@ -2961,8 +3077,8 @@ Reglas estrictas:
       this.showToast('✨ Ejercicio extra generado con Gemini (efímero)', 3500);
     } finally {
       this.state.isGeneratingAiExercise = false;
-      allGenBtns.forEach(b => { b.disabled = false; });
       if (btnSpan) btnSpan.textContent = '✨ Ejercicio nuevo con Gemini';
+      this.syncGeminiFeatureButtons();
     }
   },
 
@@ -2993,15 +3109,26 @@ Reglas estrictas:
 
   async handleExplainWithGemini() {
     const ctx = this.state.lastExplainContext;
-    if (!ctx || this.state.isExplainingWithGemini) return;
+    if (!ctx || this.state.isExplainingWithGemini || this.state.isGeminiApiBusy) return;
     if (!StorageManager.getGeminiApiKey()) return;
 
     const btn = document.getElementById('btn-explain-with-gemini');
     const respEl = document.getElementById('gemini-explain-response');
     const btnSpan = btn?.querySelector('span');
 
+    if (StorageManager.hasReachedGeminiDailyLimit()) {
+      const limitMsg = this.getGeminiApiErrorMessage('daily-limit');
+      if (respEl) {
+        respEl.classList.remove('hidden');
+        respEl.classList.add('gemini-explain-error');
+        respEl.textContent = limitMsg;
+      }
+      this.syncGeminiFeatureButtons();
+      return;
+    }
+
     this.state.isExplainingWithGemini = true;
-    if (btn) btn.disabled = true;
+    this.syncGeminiFeatureButtons();
     if (btnSpan) btnSpan.textContent = '⏳ Consultando a Gemini…';
     if (respEl) {
       respEl.classList.remove('hidden', 'gemini-explain-error');
@@ -3026,8 +3153,8 @@ Reglas estrictas:
       }
     } finally {
       this.state.isExplainingWithGemini = false;
-      if (btn) btn.disabled = false;
       if (btnSpan) btnSpan.textContent = '✨ Explícame con Gemini';
+      this.syncGeminiFeatureButtons();
     }
   },
 
@@ -3211,9 +3338,11 @@ Reglas estrictas:
         statusEl.textContent = 'Clave guardada en este dispositivo ✓';
         statusEl.classList.add('gemini-key-status-ok');
       } else {
-        statusEl.textContent = 'Sin clave guardada (se usa el modo copiar y pegar).';
+        statusEl.textContent = 'Sin clave guardada (se usa la versión sin conexión completa).';
       }
     }
+
+    this.syncGeminiDailyUsageUI();
   },
 
   handleSaveGeminiKey() {
@@ -3253,6 +3382,15 @@ Reglas estrictas:
       this.syncGeminiKeySettingsUI('Primero guarda una clave para poder probarla.', 'warn');
       return;
     }
+    if (this.state.isGeminiApiBusy) {
+      this.syncGeminiKeySettingsUI('Ya hay una consulta a Gemini en curso. Espera un momento.', 'warn');
+      return;
+    }
+    if (StorageManager.hasReachedGeminiDailyLimit()) {
+      this.syncGeminiKeySettingsUI(this.getGeminiApiErrorMessage('daily-limit'), 'warn');
+      this.syncGeminiFeatureButtons();
+      return;
+    }
 
     if (testBtn) {
       testBtn.disabled = true;
@@ -3276,9 +3414,9 @@ Reglas estrictas:
       }
     } finally {
       if (testBtn) {
-        testBtn.disabled = false;
         testBtn.textContent = 'Probar clave';
       }
+      this.syncGeminiFeatureButtons();
     }
   },
 
@@ -3294,6 +3432,7 @@ Reglas estrictas:
     if (darkToggle) darkToggle.checked = document.body.classList.contains('dark-mode');
     this.syncUserNameUI();
     this.syncGeminiKeySettingsUI();
+    this.syncGeminiFeatureButtons();
     document.getElementById('setting-user-name-error')?.classList.add('hidden');
 
     modal.classList.remove('hidden');

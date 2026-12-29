@@ -11,7 +11,7 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 ## 🌟 Características Principales
 
 ### 1. Banco Oficial Offline de 836 Ejercicios
-- **100 % Autónomo y Offline Real:** Funciona sin conexión a internet gracias al Service Worker (`sw.js`, versión `aprendizaje-ingles-v30`), que precachea todos los activos locales junto con los recursos externos confiables necesarios (Tailwind CSS CDN y Google Fonts *Nunito*, incluyendo respuestas `opaque`).
+- **100 % Autónomo y Offline Real:** Funciona sin conexión a internet gracias al Service Worker (`sw.js`, versión `aprendizaje-ingles-v31`), que precachea todos los activos locales junto con los recursos externos confiables necesarios (Tailwind CSS CDN y Google Fonts *Nunito*, incluyendo respuestas `opaque`).
 - **Distribución exacta de ejercicios por modalidad:**
   - **Modo 1 (Tiempos Verbales, Preposiciones, Condicionales y Deseos):** **260 ejercicios** (**353 huecos**) con 1 y 2 huecos (`{{gap1}}`, `{{gap2}}`), verbos estáticos vs. dinámicos, futuros, pasados, colocaciones de adjetivo + preposición, condicionales e `I wish / If only`. Pistas en **inglés** por defecto junto a cada hueco e interruptor manual **"Sin pista"**.
   - **Modo 2 (Rephrasing de Examen — *Key Word Transformation*):** **321 transformaciones** categorizadas (*So/Such, Too/Enough, Prefer/Would rather, Although/Despite, By the time, Present Perfect, Voz Pasiva, Reported Speech, Condicionales, Deseos `I wish / If only` y Transformación de Tiempos Verbales*).
@@ -50,10 +50,12 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 
 ### 5. Modo Oscuro, Gamificación, Envío a Gemini y Backup
 - **Modo Oscuro completo (`body.dark-mode` / `[data-theme="dark"]`):** Conmutable desde el encabezado o el modal de Ajustes con persistencia en `localStorage` y adaptación en tarjetas, inputs, opciones, feedback, Banco de Errores, Modal de Ajustes, Writing Lab y botones/badges.
-- **Gemini opcional en todos los modos (con clave propia en el dispositivo):** Si el estudiante guarda su clave gratuita de Google AI Studio en **Ajustes** (`aprendizaje_ingles_gemini_api_key`, solo en ese dispositivo y excluida de backups y GitHub):
-  - **Generar ejercicios nuevos (Modos 1–5):** En cada tarjeta de modo aparece el botón secundario **"✨ Ejercicio nuevo con Gemini"**, que crea al instante un ejercicio efímero nuevo (nivel Bachillerato/PAU B2–C1) validado en JSON con las categorías oficiales del temario y jugado con el mismo renderizador y validador determinista offline (con `id` prefijado `ai_`, sin guardarse en `js/exam-bank.js`, ni en el historial de rotación ni en el Banco de Errores).
-  - **Explicaciones personalizadas (Modos 1–4):** Tras comprobar cada respuesta, aparece el botón **"✨ Explícame con Gemini"** para recibir una explicación breve (~120 palabras) en español con el motivo del acierto/fallo y un mini-ejemplo extra, respetando siempre el veredicto del validador offline.
-  - **Corrección completa de redacción (Modo 5 — "Corregir con Gemini"):** Genera el prompt estructurado de examinador oficial (PAU / Cambridge B2–C1) y muestra la corrección directamente dentro de la app. **Sin clave guardada o si falla la API**, no se muestran botones extra en Modos 1–4 y en el Modo 5 sigue activo como respaldo el flujo de copiar al portapapeles (con fallback automático), abrir `https://gemini.google.com/app`, **"Copiar de nuevo"**, **"Abrir Gemini ahora"** y desplegable manual.
+- **Modelo compartido y Gemini opcional solo en tu dispositivo:** La misma aplicación sirve para cualquier estudiante y **no incluye ninguna clave compartida**. Si cada usuario guarda su propia clave gratuita de Google AI Studio en **Ajustes** (`aprendizaje_ingles_gemini_api_key`, solo en ese dispositivo, excluida de backups y nunca compartida al compartir la app), se activan tres funciones extra:
+  - **Generar ejercicios nuevos (Modos 1–5):** Botón secundario **"✨ Ejercicio nuevo con Gemini"** para crear un ejercicio efímero nuevo (validado en JSON, `id` prefijado `ai_`, sin guardarse en `js/exam-bank.js`, ni en el historial ni en el Banco de Errores).
+  - **Explicaciones personalizadas (Modos 1–4):** Botón **"✨ Explícame con Gemini"** tras comprobar cada respuesta (~120 palabras en español, respetando siempre el veredicto del validador offline).
+  - **Corrección completa de redacción (Modo 5 — "Corregir con Gemini"):** Prompt estructurado de examinador oficial (PAU / Cambridge B2–C1) con respuesta dentro de la app.
+  - **Frenos anti-bloqueo integrados:** nunca hay dos llamadas a Gemini en curso a la vez, cero llamadas automáticas en segundo plano (solo al pulsar expresamente un botón), contador diario local (`aprendizaje_ingles_api_usage`, fuera de backups) con límite blando de **150 llamadas/día** y reinicio automático al cambiar de día, y avisos claros ante errores `429` recordando que la versión gratuita no cuesta dinero y que los 836 ejercicios sin conexión siguen funcionando.
+  - **Sin clave guardada**, la app se comporta exactamente como la versión sin conexión completa (ningún botón, contador ni aviso de Gemini en Modos 1–4, y el respaldo de copiar/pegar en el Modo 5).
 - **Sonido Web Audio y métricas:** Efectos sintetizados de acierto, error y fin de sesión, racha diaria (🔥), XP (⭐) y precisión global y por modo.
 - **Identificación ligera del estudiante (`localStorage`):** En la primera visita en un dispositivo o navegador sin nombre guardado, muestra un modal de bienvenida rápido solicitando el nombre del alumno (máximo 40 caracteres, sin permitir vacío). Una vez guardado, no vuelve a mostrarse y puede consultarse o editarse en cualquier momento desde el **Modal de Ajustes**.
 - **Consultas y reporte de errores en todos los modos (`CONSULTAS_SCRIPT_URL` + cola offline):** Botón discreto **"Consultar"** disponible antes y después de comprobar en `mode1`–`mode5` y `review`. Captura automáticamente usuario, modo, ID normalizado (`mode1_42`, etc.), contexto del ejercicio y respuestas esperada/usuario, enviándolos vía `POST` (`mode: 'no-cors'`, `text/plain`) al Web App de Google Apps Script. Si no hay conexión o falla la red, guarda la consulta en `localStorage` (`aprendizaje_ingles_pending_consultas`) y la reenvía automáticamente al iniciar la app o al recuperarse el evento `online`.
@@ -65,7 +67,7 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 
 ### 1. Publicación automática en GitHub Pages (`RONQUILLER007/ingles-sara`)
 - Repositorio configurado con publicación continua en la rama `main` (`https://ronquiller007.github.io/ingles-sara/`).
-- La caché de la PWA se controla mediante `CACHE_NAME` en `sw.js` (actualmente `aprendizaje-ingles-v30`) y query strings `?v=30` en `index.html`. Al publicarse una nueva versión, `sw.js` ejecuta `skipWaiting()`, limpia automáticamente cachés antiguas (`ingles-sara-*` y `aprendizaje-ingles-*` obsoletas) y reclama clientes con `clients.claim()`, mientras la aplicación realiza una única recarga automática al detectar `controllerchange` para cargar los cambios al instante.
+- La caché de la PWA se controla mediante `CACHE_NAME` en `sw.js` (actualmente `aprendizaje-ingles-v31`) y query strings `?v=31` en `index.html`. Al publicarse una nueva versión, `sw.js` ejecuta `skipWaiting()`, limpia automáticamente cachés antiguas (`ingles-sara-*` y `aprendizaje-ingles-*` obsoletas) y reclama clientes con `clients.claim()`, mientras la aplicación realiza una única recarga automática al detectar `controllerchange` para cargar los cambios al instante.
 
 ### 2. Instalar en la Xiaomi Pad 8 (PWA a pantalla completa):
 1. En **Google Chrome** en la tablet, abre la URL de GitHub Pages (`https://ronquiller007.github.io/ingles-sara/`).
@@ -81,9 +83,9 @@ Optimizada específicamente para uso táctil en tablet (**Xiaomi Pad 8** y otras
 ├── .gitignore         # Exclusión de temporales, respaldos y archivos ajenos a la web
 ├── AGENTS.md          # Reglas operativas, flujo Git automático y temario oficial fusionado
 ├── README.md          # Documentación principal y resumen actualizado de la aplicación
-├── index.html         # Interfaz táctil responsive (?v=30 + Google Fonts + Tailwind CDN)
+├── index.html         # Interfaz táctil responsive (?v=31 + Google Fonts + Tailwind CDN)
 ├── manifest.json      # Manifiesto PWA para instalación en tablet y escritorio
-├── sw.js              # Service Worker offline (aprendizaje-ingles-v30, locales + CDN/Fonts opaque)
+├── sw.js              # Service Worker offline (aprendizaje-ingles-v31, locales + CDN/Fonts opaque)
 ├── css/
 │   └── styles.css     # Estilos Duolingo 3D, Modo Oscuro, interruptor Sin pista y animaciones 60 FPS
 ├── js/

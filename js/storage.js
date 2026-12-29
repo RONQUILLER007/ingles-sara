@@ -8,8 +8,11 @@ const STORAGE_KEYS = {
   USER_NAME: 'aprendizaje_ingles_user_name',
   PENDING_CONSULTAS: 'aprendizaje_ingles_pending_consultas',
   WRITING_DRAFTS: 'aprendizaje_ingles_writing_drafts',
-  GEMINI_API_KEY: 'aprendizaje_ingles_gemini_api_key'
+  GEMINI_API_KEY: 'aprendizaje_ingles_gemini_api_key',
+  API_USAGE: 'aprendizaje_ingles_api_usage'
 };
+
+const GEMINI_DAILY_SOFT_LIMIT = 150;
 
 // Claves heredadas de versiones anteriores para migración transparente sin pérdida de datos
 const LEGACY_STORAGE_KEYS = {
@@ -194,6 +197,55 @@ const StorageManager = {
     } catch (e) {
       console.warn('[Storage] No se pudo borrar la clave de Gemini:', e);
     }
+  },
+
+  // ===============================
+  // CONTADOR DIARIO LOCAL DE USO DE LA API (FUERA DE SETTINGS/BACKUP)
+  // ===============================
+  getLocalDateKey() {
+    const now = new Date();
+    const y = now.getFullYear();
+    const m = String(now.getMonth() + 1).padStart(2, '0');
+    const d = String(now.getDate()).padStart(2, '0');
+    return `${y}-${m}-${d}`;
+  },
+
+  getGeminiDailyLimit() {
+    return GEMINI_DAILY_SOFT_LIMIT;
+  },
+
+  getGeminiApiUsage() {
+    const today = this.getLocalDateKey();
+    try {
+      const raw = localStorage.getItem(STORAGE_KEYS.API_USAGE);
+      if (raw) {
+        const parsed = JSON.parse(raw);
+        if (parsed && parsed.date === today && typeof parsed.count === 'number' && parsed.count >= 0) {
+          return { date: today, count: Math.floor(parsed.count), limit: GEMINI_DAILY_SOFT_LIMIT };
+        }
+      }
+      // Día nuevo o dato ausente/corrupto: reiniciar automáticamente a 0
+      const resetState = { date: today, count: 0 };
+      localStorage.setItem(STORAGE_KEYS.API_USAGE, JSON.stringify(resetState));
+      return { ...resetState, limit: GEMINI_DAILY_SOFT_LIMIT };
+    } catch (e) {
+      return { date: today, count: 0, limit: GEMINI_DAILY_SOFT_LIMIT };
+    }
+  },
+
+  incrementGeminiApiUsage() {
+    const current = this.getGeminiApiUsage();
+    const next = { date: current.date, count: current.count + 1 };
+    try {
+      localStorage.setItem(STORAGE_KEYS.API_USAGE, JSON.stringify(next));
+    } catch (e) {
+      console.warn('[Storage] No se pudo actualizar el contador diario de la API:', e);
+    }
+    return { ...next, limit: GEMINI_DAILY_SOFT_LIMIT };
+  },
+
+  hasReachedGeminiDailyLimit() {
+    return this.getGeminiApiUsage().count >= GEMINI_DAILY_SOFT_LIMIT;
   },
 
   // ===============================
